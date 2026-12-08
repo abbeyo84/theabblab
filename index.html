@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -36,38 +36,42 @@
 
 <div class="wrap" id="wrap">
 
-  <!-- ======== HEADER / NAV ======== -->
-  <header class="site-header" id="header" role="banner">
-    <nav class="nav container" aria-label="Main navigation">
-      <a href="#hero" class="nav__logo" aria-label="The Abb Lab — Home">
-        <span class="nav__logo-icon">▲</span>
-        <span class="nav__logo-text">THE_ABB_LAB</span>
-      </a>
-
-      <button class="nav__toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navMenu">
-        <span class="nav__toggle-bar"></span>
-        <span class="nav__toggle-bar"></span>
-        <span class="nav__toggle-bar"></span>
-      </button>
-
-      <ul class="nav__menu" id="navMenu">
-        <li><a href="#modules" class="nav__link">./MODULES</a></li>
-        <li><a href="weather/" class="nav__link">./WEATHER</a></li>
-        <li><a href="time/" class="nav__link">./TIME</a></li>
-      </ul>
-    </nav>
+  <!-- ======== TERMINAL TITLEBAR ======== -->
+  <header class="term-titlebar" id="termTitlebar" role="banner">
+    <div class="titlebar-left">
+      <span class="titlebar-dots" aria-hidden="true">● ● ●</span>
+      <span class="titlebar-path">ABBEYO@ABBLAB: ~/HOME</span>
+    </div>
+    <div class="titlebar-right">
+      <span>UPTIME: <span id="uptime">0000</span>s</span>
+      <span class="titlebar-sep" aria-hidden="true">|</span>
+      <span id="clock">--:--:--</span> EST
+    </div>
   </header>
+
+  <!-- ======== SITE NAV ======== -->
+  <nav class="site-nav" aria-label="Main navigation">
+    <a href="#hero" class="site-nav__brand" aria-label="The Abb Lab — Home">
+      <span class="status-dot" aria-hidden="true"></span>
+      THE_ABB_LAB
+    </a>
+    <div class="site-nav__links">
+      <a href="#modules">./MODULES</a>
+      <a href="weather/">./WEATHER</a>
+      <a href="time/">./TIME</a>
+    </div>
+  </nav>
 
   <!-- ======== HERO ======== -->
   <section class="hero" id="hero" aria-labelledby="hero-heading">
-    <div class="hero__content container">
-      <p class="hero__eyebrow reveal">ABBEYO@ABBLAB:~$ ./boot --mode=terminal</p>
-      <h1 class="hero__title reveal" id="hero-heading">
+    <div class="hero__content">
+      <p class="hero__eyebrow"><b>guest@theabblab</b>:~$ ./boot --mode=terminal</p>
+      <h1 class="hero__title" id="hero-heading">
         THE ABB<br><span class="thin">LAB</span>_
       </h1>
-      <p class="hero__tagline reveal">A Collection of creative creations</p>
-      <p class="hero__lede reveal">ABBEYO ENTERTAINMENT — a wealth &amp; creation platform. Videos, machines, experiments and one very opinionated AI, all running from LaSalle, Ontario.</p>
-      <div class="hero__actions reveal">
+      <p class="hero__tagline">A Collection of creative creations</p>
+      
+      <div class="hero__actions">
         <a class="btn btn--solid" href="#modules">[ ENTER_THE_LAB ]</a>
         <a class="btn btn--ghost" href="weather/">[ CHECK_WEATHER ]</a>
         <a class="btn btn--ghost" href="time/">[ OPEN_TIME ]</a>
@@ -77,92 +81,110 @@
 
   <!-- ======== MODULES GRID ======== -->
   <section class="modules-section section" id="modules" aria-labelledby="modules-heading">
-    <div class="container">
-      <div class="section__header reveal">
-        <span class="section__label">ACTIVE_MODULES</span>
-        <h2 class="section__title" id="modules-heading">LAB_ARCHITECTURE</h2>
-        <p class="section__desc">Playable experiments, live streams, and utilities from the lab.</p>
-      </div>
+    <div class="section__header">
+      <span class="section__label">ACTIVE_MODULES</span>
+      <h2 class="section__title" id="modules-heading">LAB_ARCHITECTURE</h2>
+      <p class="section__desc">Playable experiments, live streams, and utilities from the lab.</p>
+    </div>
 
-      <div class="grid" id="moduleGrid">
-        <!-- PONG -->
-        <a href="games/pong.html" class="panel module-card reveal" aria-label="ABBEYO PONG — Classic arcade Pong">
-          <div class="module-card__visual module-card__visual--pong">
-            <span class="module-card__live">PLAY</span>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">ABBEYO_PONG</h3>
-            <p class="module-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
-            <span class="module-card__cta">LAUNCH_GAME</span>
-          </div>
-        </a>
+    <div class="grid" id="moduleGrid">
+      <!-- PONG -->
+      <a href="games/pong.html" class="panel module-card" aria-label="ABBEYO PONG — Classic arcade Pong">
+        <div class="module-card__visual module-card__visual--pong">
+          <span class="module-card__live">PLAY</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_PONG</h3>
+          <p class="module-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
+          <span class="module-card__cta">LAUNCH_GAME</span>
+        </div>
+      </a>
 
-        <!-- PINBALL -->
-        <a href="games/pinball.html" class="panel module-card reveal" aria-label="ABBEYO PINBALL — Z left, / right, Space to launch">
-          <div class="module-card__visual module-card__visual--pinball">
-            <span class="module-card__live">PLAY</span>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">ABBEYO_PINBALL</h3>
-            <p class="module-card__desc">Z left, / right, Space to launch.</p>
-            <span class="module-card__cta">LAUNCH_GAME</span>
-          </div>
-        </a>
+      <!-- PINBALL -->
+      <a href="games/pinball.html" class="panel module-card" aria-label="ABBEYO PINBALL — Z left, / right, Space to launch">
+        <div class="module-card__visual module-card__visual--pinball">
+          <span class="module-card__live">PLAY</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_PINBALL</h3>
+          <p class="module-card__desc">Z left, / right, Space to launch.</p>
+          <span class="module-card__cta">LAUNCH_GAME</span>
+        </div>
+      </a>
 
-        <!-- RADIO -->
-        <a href="audio/abbeyo-radio.html" class="panel module-card reveal" aria-label="ABBEYO RADIO — Premium internet radio">
-          <div class="module-card__visual module-card__visual--radio">
-            <span class="module-card__live">LIVE</span>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">ABBEYO_RADIO</h3>
-            <p class="module-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
-            <span class="module-card__cta">LAUNCH_PLAYER</span>
-          </div>
-        </a>
+      <!-- RADIO -->
+      <a href="audio/abbeyo-radio.html" class="panel module-card" aria-label="ABBEYO RADIO — Premium internet radio">
+        <div class="module-card__visual module-card__visual--radio">
+          <span class="module-card__live">LIVE</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_RADIO</h3>
+          <p class="module-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
+          <span class="module-card__cta">LAUNCH_PLAYER</span>
+        </div>
+      </a>
 
-        <!-- TIME -->
-        <a href="time/" class="panel module-card reveal" aria-label="TIME — Full-screen clock">
-          <div class="module-card__visual module-card__visual--time">
-            <span class="module-card__live module-card__live--still">CLOCK</span>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">TIME</h3>
-            <p class="module-card__desc">Full-screen clock, readable from across the room. 24-hour time, colour, location, and a night-to-day brightness control.</p>
-            <span class="module-card__cta">OPEN_CLOCK</span>
-          </div>
-        </a>
+      <!-- TIME -->
+      <a href="time/" class="panel module-card" aria-label="TIME — Full-screen clock">
+        <div class="module-card__visual module-card__visual--time">
+          <span class="module-card__live module-card__live--still">CLOCK</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">TIME</h3>
+          <p class="module-card__desc">Full-screen clock, readable from across the room. 24-hour time, colour, location, and a night-to-day brightness control.</p>
+          <span class="module-card__cta">OPEN_CLOCK</span>
+        </div>
+      </a>
 
-        <!-- WEATHER -->
-        <a href="weather/" class="panel module-card reveal" aria-label="WEATHER — Pixel art weather screensaver">
-          <div class="module-card__visual module-card__visual--weather">
-            <span class="module-card__live">LIVE</span>
-          </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">WEATHER</h3>
-            <p class="module-card__desc">Living pixel-art sky for LaSalle, ON. Hourly + 7-day forecast, dress advice, C/F toggle, speak buttons, fullscreen art mode. No visible source attribution.</p>
-            <span class="module-card__cta">OPEN_WEATHER</span>
-          </div>
-        </a>
+      <!-- WEATHER (linked page) -->
+      <a href="weather/" class="panel module-card" aria-label="WEATHER — Pixel art weather screensaver">
+        <div class="module-card__visual module-card__visual--weather">
+          <span class="module-card__live">LIVE</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">WEATHER</h3>
+          <p class="module-card__desc">Living pixel-art sky for LaSalle, ON. Hourly + 7-day forecast, dress advice, C/F toggle, speak buttons, fullscreen art mode. No visible source attribution.</p>
+          <span class="module-card__cta">OPEN_WEATHER</span>
+        </div>
+      </a>
 
-        <!-- FLEET / STATUS -->
-        <a href="#fleet" class="panel module-card reveal" aria-label="FLEET — Lab status and signal strength">
-          <div class="module-card__visual module-card__visual--fleet">
-            <span class="module-card__live module-card__live--still">ONLINE</span>
+      <!-- FLEET / STATUS -->
+      <a href="#fleet" class="panel module-card" aria-label="FLEET — Lab status and signal strength">
+        <div class="module-card__visual module-card__visual--fleet">
+          <span class="module-card__live module-card__live--still">ONLINE</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">FLEET_STATUS</h3>
+          <p class="module-card__desc">AI Core: Clara (fleet lead) · Channel: Abbeyo Wow — YouTube Shorts</p>
+          <span class="module-card__cta">VIEW_SIGNALS</span>
+        </div>
+      </a>
+
+      <!-- EMBEDDED WEATHER PANEL (terminal-style, no source attribution) -->
+      <div class="panel weather-panel" id="weatherPanel" aria-label="Current weather for LaSalle, ON">
+        <h3 class="panel__title">WEATHER_MODULE <span>LASALLE, ON</span></h3>
+        <div class="wx-top">
+          <div class="wx-temp" id="wxTemp">—°C</div>
+          <div>
+            <div class="wx-cond" id="wxCond">LOADING…</div>
+            <div class="wx-loc" id="wxMeta"></div>
           </div>
-          <div class="module-card__body">
-            <h3 class="module-card__title">FLEET_STATUS</h3>
-            <p class="module-card__desc">Operator: Nicholas Abbey · Base: LaSalle, Ontario · AI Core: Clara (fleet lead) · Channel: Abbeyo Wow — YouTube Shorts</p>
-            <span class="module-card__cta">VIEW_SIGNALS</span>
-          </div>
-        </a>
+        </div>
+        <div class="wx-grid" id="wxGrid">
+          <div class="wx-cell"><div class="k">WIND</div><div class="v" id="wxWind">—</div></div>
+          <div class="wx-cell"><div class="k">HUMIDITY</div><div class="v" id="wxHumidity">—</div></div>
+          <div class="wx-cell"><div class="k">PRESSURE</div><div class="v" id="wxPressure">—</div></div>
+          <div class="wx-cell"><div class="k">SUN</div><div class="v" id="wxSun">—</div></div>
+        </div>
+        <div class="wx-hours" id="wxHours"></div>
+        <!-- No source attribution per Nicholas's directive -->
       </div>
     </div>
   </section>
 
   <!-- ======== FOOTER ======== -->
   <footer class="footer">
-    <div class="container footer__inner">
+    <div class="footer__inner">
       <div class="footer__brand">
         <span class="footer__logo">▲</span>
         <div>
@@ -181,6 +203,6 @@
 
 </div>
 
-<script src="script.js?v=6" defer></script>
+<script src="script.js?v=7" defer></script>
 </body>
 </html>
