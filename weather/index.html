@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b1a">
+<title>Weather | The Abb Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{ --teal:#2dd4bf; --violet:#8b5cf6; --ink:#0b1026; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#070b1a; color:#eaf2ff; font-family:Inter,system-ui,sans-serif; overflow-x:hidden; }
+  .wrap{ max-width:1180px; margin:0 auto; padding:28px 18px 60px;
+         padding-left:max(18px, env(safe-area-inset-left)); padding-right:max(18px, env(safe-area-inset-right));
+         padding-top:max(28px, env(safe-area-inset-top)); padding-bottom:max(60px, env(safe-area-inset-bottom)); }
+  header.top{ text-align:center; margin-bottom:18px; }
+  .kicker{ font-family:'Press Start 2P',monospace; font-size:11px; letter-spacing:2px; color:var(--teal); text-transform:uppercase; }
+  h1{ font-family:'Press Start 2P',monospace; font-size:clamp(20px,4vw,38px); line-height:1.35; margin:14px 0 8px;
+      background:linear-gradient(90deg,#2dd4bf,#a78bfa,#f472b6,#2dd4bf); background-size:300% 100%;
+      -webkit-background-clip:text; background-clip:text; color:transparent; animation:shine 8s linear infinite; }
+  @keyframes shine{ to{ background-position:300% 0; } }
+  .sub{ color:#9fb3d8; font-size:15px; }
+  .stage{ position:relative; border:3px solid #26314f; border-radius:18px; overflow:hidden;
+          box-shadow:0 0 0 3px #0f1730, 0 0 45px rgba(139,92,246,.45), 0 0 90px rgba(45,212,191,.25); background:#0b1026; }
+  #sky{ display:block; width:100%; height:auto; aspect-ratio:16/9; image-rendering:pixelated; cursor:pointer; }
+  .overlay{ position:absolute; left:20px; top:18px; text-shadow:2px 2px 0 #000; pointer-events:none; }
+  .overlay .big{ font-family:'Press Start 2P',monospace; font-size:clamp(38px,7vw,72px); line-height:1; }
+  .overlay .cond{ font-size:clamp(16px,2.5vw,24px); font-weight:800; margin-top:8px; }
+  .overlay .meta{ color:#dbe7ff; font-size:14px; margin-top:6px; }
+  .controls{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:18px 0; }
+  button{ font-family:'Press Start 2P',monospace; font-size:11px; padding:14px 18px; min-height:44px; border:2px solid #33406b;
+           background:#141c3a; color:#eaf2ff; border-radius:10px; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  button:hover{ border-color:var(--teal); box-shadow:0 0 18px rgba(45,212,191,.5); }
+  button.active{ background:var(--teal); color:#04121a; border-color:var(--teal); }
+  .grid{ display:grid; grid-template-columns:1.2fr .8fr; gap:16px; margin-top:6px; }
+  @media(max-width:800px){ .grid{ grid-template-columns:1fr; } }
+  @media(max-width:520px){
+    .kicker{ font-size:9px; }
+    .controls button{ flex:1 1 42%; font-size:10px; }
+    .panel{ padding:14px; }
+    .overlay{ left:14px; top:12px; }
+    .hour,.day{ min-width:78px; }
+  }
+  .panel{ background:rgba(20,28,58,.85); border:2px solid #26314f; border-radius:16px; padding:18px; }
+  .panel h2{ font-family:'Press Start 2P',monospace; font-size:13px; color:var(--teal); margin:0 0 14px; }
+  .strip{ display:flex; flex-direction:column; gap:6px; }
+  .hour canvas,.day canvas{ width:28px; height:28px; flex:none; }
+  .hour .t,.day .t{ min-width:74px; }
+  .hour .pp,.day .pp{ margin-left:auto; text-align:right; }
+  .hour,.day{ display:flex; align-items:center; gap:12px; background:#0d1430; border:2px solid #26314f; border-radius:12px; padding:6px 12px; }
+  @media(max-width:520px){ .hour,.day{ min-width:0; } }
+  .hour canvas,.day canvas{ image-rendering:pixelated; }
+  .hour .t,.day .t{ font-weight:800; }
+  .hour .pp,.day .pp{ color:#7dd3fc; font-size:12px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+  .chip{ background:#1b2547; border:1px solid #33406b; border-radius:999px; padding:7px 12px; font-size:13px; }
+  .dress-line{ font-size:17px; line-height:1.55; }
+  .src{ text-align:center; color:#7c8db0; font-size:12px; margin-top:22px; }
+  /* Fullscreen mode: nothing but the art + a whisper of info */
+  .stage:fullscreen{ border:none; border-radius:0; width:100vw; height:100dvh; }
+  .stage:fullscreen #sky{ height:100dvh; width:100vw; object-fit:cover; aspect-ratio:auto; }
+  .stage:fullscreen .fs-note{ display:block; }
+  /* iPhone Safari fallback: real fullscreen is video-only, so fake it with a fixed layer */
+  .stage.pseudo-fs{ position:fixed; inset:0; z-index:9999; border:none; border-radius:0; }
+  .stage.pseudo-fs #sky{ height:100dvh; width:100vw; object-fit:cover; aspect-ratio:auto; }
+  .stage.pseudo-fs .fs-note{ display:block; }
+  .fs-exit{ display:none; }
+  .stage.pseudo-fs .fs-exit, .stage:fullscreen .fs-exit{ display:block; position:absolute; right:16px; top:14px; z-index:5; }
+  .fs-note{ display:none; position:absolute; right:22px; bottom:18px; font-size:13px; color:#ffffffcc; text-shadow:1px 1px 0 #000; }
+  .stage:fullscreen .overlay{ left:32px; top:30px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="page">
+  <header class="top">
+    <div class="kicker">The Abb Lab</div>
+    <h1>WEATHER</h1>
+    <div class="sub"><span id="updated">loading live sky&hellip;</span></div>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="sky" width="320" height="180"></canvas>
+    <div class="overlay">
+      <div class="big" id="bigTemp">&ndash;&deg;</div>
+      <div class="cond" id="condText">Loading&hellip;</div>
+      <div class="meta" id="metaText"></div>
+    </div>
+    <div class="fs-note">Press Esc to exit &middot; <span id="fsTemp"></span></div>
+    <button class="fs-exit" id="btnExitFs">Exit</button>
+  </div>
+
+  <div class="controls">
+    <button id="btnC" class="active">&deg;C Celsius</button>
+    <button id="btnF">&deg;F Fahrenheit</button>
+    <button id="btnFs">&#9974; Full screen art</button>
+    <button id="btnSpeak">Speak current weather</button>
+    <button id="btnSpeakH">Speak hourly</button>
+    <button id="btnSpeakW">Speak weekly</button>
+    <button id="btnStop">Stop speaking</button>
+  </div>
+  <div id="speakStatus" style="text-align:center; color:#9fb3d8; font-size:13px; min-height:18px; margin:-6px 0 12px;"></div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Hourly &mdash; next 24 hours</h2>
+      <div class="strip" id="hourly"></div>
+    </div>
+    <div class="panel">
+      <h2>What to wear outside</h2>
+      <div class="dress-line" id="dressLine">Checking the sky&hellip;</div>
+      <div class="chips" id="dressChips"></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:16px;">
+    <h2>7-day forecast</h2>
+    <div class="strip" id="weekly"></div>
+  </div>
+
+</div>
+<script>
+const LAT = 42.25, LON = -83.083;
+const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}`
+  + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,precipitation,is_day`
+  + `&hourly=temperature_2m,weather_code,precipitation_probability,is_day`
+  + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+  + `&timezone=America%2FToronto&forecast_days=7`;
+
+/* WMO code -> label + scene + intensity (0 calm .. 3 wild). Day/night variants handled by is_day. */
+function sceneFor(code, isDay){
+  const M = {
+    0:['Clear sky','clear',0], 1:['Mainly clear','mainly',0], 2:['Partly cloudy','partly',1],
+    3:['Overcast','overcast',2], 45:['Foggy','fog',1], 48:['Icy fog','fog',2],
+    51:['Light drizzle','drizzle',1], 53:['Drizzle','drizzle',2], 55:['Dense drizzle','drizzle',3],
+    56:['Freezing drizzle','freezing',1], 57:['Freezing drizzle','freezing',2],
+    61:['Light rain','rain',1], 63:['Rain','rain',2], 65:['Heavy rain','rain',3],
+    66:['Freezing rain','freezing',2], 67:['Freezing rain','freezing',3],
+    71:['Light snow','snow',1], 73:['Snow','snow',2], 75:['Heavy snow','snow',3],
+    77:['Snow grains','snow',1], 80:['Light rain showers','showers',1], 81:['Rain showers','showers',2],
+    82:['Violent rain showers','showers',3], 85:['Snow showers','snowshowers',2], 86:['Heavy snow showers','snowshowers',3],
+    95:['Thunderstorm','thunder',2], 96:['Thunderstorm with hail','thunderhail',3], 99:['Thunderstorm with hail','thunderhail',3]
+  };
+  const m = M[code] || ['Unknown','partly',1];
+  return { label: (isDay ? m[0] : m[0].replace('Clear sky','Clear night').replace('Mainly clear','Mainly clear night')), scene: m[1], intensity: m[2], code };
+}
+const DIRS = ['N','NE','E','SE','S','SW','W','NW'];
+const dirName = d => DIRS[Math.round(d/45)%8];
+
+let unit = 'C';
+const fmt = c => unit === 'C' ? Math.round(c) + '°C' : Math.round(c*9/5+32) + '°F';
+const fmtWind = k => unit === 'C' ? Math.round(k) + ' km/h' : Math.round(k*0.621371) + ' mph';
+const hourLabel = iso => { let h = +iso.slice(11,13); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return h + ' ' + ap; };
+const dayName = iso => ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(iso + 'T12:00:00').getDay()];
+
+/* ---------- tiny pixel icons (48x48) for hourly + weekly cards ---------- */
+function drawIcon(cv, code, isDay){
+  const x = cv.getContext('2d'); const S = 48; x.clearRect(0,0,S,S);
+  const sc = sceneFor(code, isDay).scene;
+  x.fillStyle = isDay ? '#7ec8ff' : '#101736'; x.fillRect(0,0,S,S);
+  const px = (a,b,c,d,col) => { x.fillStyle = col; x.fillRect(a,b,c,d); };
+  if (sc === 'clear' || sc === 'mainly'){
+    if (isDay){ px(18,10,12,12,'#ffd23f'); px(14,6,4,4,'#ffd23f'); px(30,6,4,4,'#ffd23f'); px(14,26,4,4,'#ffd23f'); px(30,26,4,4,'#ffd23f'); }
+    else { px(20,10,10,14,'#e8ecff'); px(26,12,6,8,'#101736'); px(8,34,3,3,'#fff'); px(36,30,3,3,'#fff'); px(30,8,2,2,'#fff'); }
+  } else if (sc === 'partly'){
+    if (isDay) px(12,8,12,12,'#ffd23f'); else px(14,8,10,12,'#e8ecff');
+    px(14,26,22,8,'#ffffff'); px(10,30,30,6,'#ffffff'); px(18,22,14,6,'#ffffff');
+  } else if (sc === 'overcast'){
+    px(12,22,24,8,'#e8edf5'); px(8,28,32,7,'#d5dce8'); px(16,18,16,6,'#e8edf5'); px(10,35,28,3,'#b9c3d4');
+  } else if (sc === 'fog'){
+    px(10,18,28,8,'#e8edf5'); px(6,24,34,5,'#c7cfdd'); px(10,32,26,3,'#9fb0c8'); px(14,38,20,3,'#9fb0c8');
+  } else if (sc === 'drizzle' || sc === 'rain' || sc === 'showers'){
+    px(12,16,24,8,'#d5dce8'); px(8,22,32,6,'#c3ccdc');
+    px(14,32,3,6,'#4da3ff'); px(22,32,3,6,'#4da3ff'); px(30,32,3,6,'#4da3ff');
+  } else if (sc === 'snow' || sc === 'snowshowers'){
+    px(12,16,24,8,'#e8edf5'); px(8,22,32,6,'#d5dce8');
+    px(14,32,4,4,'#fff'); px(22,34,4,4,'#fff'); px(30,32,4,4,'#fff'); px(18,40,4,4,'#fff'); px(26,40,4,4,'#fff');
+  } else if (sc === 'freezing'){
+    px(12,16,24,8,'#d5dce8'); px(8,22,32,6,'#c3ccdc');
+    px(14,32,3,6,'#a5f3fc'); px(22,32,3,6,'#a5f3fc'); px(30,32,3,6,'#a5f3fc');
+  } else { /* thunder / thunderhail */
+    px(10,14,26,8,'#5b6478'); px(6,20,32,6,'#4a5266');
+    px(22,26,6,4,'#ffe45e'); px(20,30,6,4,'#ffe45e'); px(24,34,6,4,'#ffe45e'); px(20,38,6,4,'#ffe45e');
+  }
+}
+</script>
+<script>
+/* ---------- the living pixel sky ---------- */
+const cv = document.getElementById('sky'), ctx = cv.getContext('2d');
+const W = 320, H = 180;
+let scene = { scene:'clear', intensity:0 }, isDayNow = 0, windKmh = 0;
+let clouds = [], rain = [], snow = [], stars = [], flashAt = 0, nextFlash = 0;
+function seedSky(){
+  clouds = []; for (let i=0;i<6;i++) clouds.push({ x: Math.random()*W, y: 8+Math.random()*42, s: 0.7+Math.random()*0.9, v: 0.08+Math.random()*0.15 });
+  rain = []; snow = []; stars = [];
+  for (let i=0;i<70;i++) stars.push({ x: Math.random()*W, y: Math.random()*70, p: Math.random()*6.28 });
+}
+seedSky();
+function skyPalette(){
+  const s = scene.scene, night = !isDayNow;
+  if (night) return s==='clear'||s==='mainly' ? ['#050816','#0d1b3d','#1b2a4a'] : s==='thunder'||s==='thunderhail' ? ['#04060f','#0a1226','#141a30'] : ['#070b1c','#101a33','#1c2745'];
+  if (s==='clear') return ['#4aa8ff','#7ec8ff','#cfeaff'];
+  if (s==='mainly') return ['#5db2ff','#8fd0ff','#dff2ff'];
+  if (s==='partly') return ['#6fb6f2','#a5d3f7','#e2f1fd'];
+  if (s==='overcast'||s==='fog') return ['#7d92ab','#a7b6c8','#d3dbe4'];
+  if (s==='thunder'||s==='thunderhail') return ['#3d465c','#5b657d','#8b93a8'];
+  return ['#6f9fd0','#a8c8e4','#ddeaf5'];
+}
+function drawCloud(x, y, s, dark){
+  ctx.fillStyle = dark ? '#4a5266' : '#ffffff';
+  ctx.fillRect(x, y+6*s, 34*s, 10*s); ctx.fillRect(x+5*s, y, 24*s, 8*s); ctx.fillRect(x+9*s, y-4*s, 14*s, 6*s);
+  ctx.fillStyle = dark ? '#3a4152' : '#dbe7f5';
+  ctx.fillRect(x, y+13*s, 34*s, 3*s);
+}
+function drawGround(night){
+  ctx.fillStyle = night ? '#0d2818' : '#2e7d43'; ctx.fillRect(0, 148, W, 32);
+  ctx.fillStyle = night ? '#123521' : '#3a944e';
+  for (let x=0; x<W; x+=16) ctx.fillRect(x, 148 + ((x*7)%5), 16, 4);
+  /* pine trees */
+  for (const tx of [22, 78, 250, 296]){
+    ctx.fillStyle = '#1d5c33'; ctx.fillRect(tx, 128, 10, 8); ctx.fillRect(tx+2, 122, 6, 8); ctx.fillRect(tx+4, 117, 2, 6);
+    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(tx+4, 136, 2, 12);
+  }
+  /* houses, windows glow at night */
+  for (const hx of [120, 196]){
+    ctx.fillStyle = '#8a6a48'; ctx.fillRect(hx, 132, 26, 16);
+    ctx.fillStyle = '#5b3a28'; ctx.fillRect(hx-2, 128, 30, 6);
+    ctx.fillStyle = night ? '#ffd23f' : '#3a2a1a'; ctx.fillRect(hx+5, 138, 5, 5); ctx.fillRect(hx+16, 138, 5, 5);
+  }
+}
+function drawCelestial(t){
+  if (isDayNow){
+    const cx = 262, cy = 26;
+    ctx.fillStyle = '#ffd23f'; ctx.fillRect(cx-7, cy-7, 14, 14);
+    ctx.fillStyle = '#ffdf6b';
+    const r = (t/900) % (Math.PI*2);
+    for (let i=0;i<8;i++){ const a = r + i*Math.PI/4; ctx.fillRect(cx + Math.cos(a)*14 - 2, cy + Math.sin(a)*14 - 2, 4, 4); }
+  } else {
+    ctx.fillStyle = '#e8ecff'; ctx.fillRect(252, 14, 16, 20); ctx.fillRect(248, 18, 6, 12);
+    ctx.fillStyle = '#0d1b3d'; ctx.fillRect(244, 12, 10, 12);
+    for (const s of stars){ const tw = 0.5 + 0.5*Math.sin(t/500 + s.p); ctx.fillStyle = `rgba(255,255,255,${0.35+0.65*tw})`; ctx.fillRect(s.x, s.y, 2, 2); }
+  }
+}
+function frame(t){
+  const pal = skyPalette();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, pal[0]); g.addColorStop(0.55, pal[1]); g.addColorStop(1, pal[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  drawCelestial(t);
+  /* clouds */
+  const cover = scene.scene==='clear' ? 1 : scene.scene==='mainly' ? 2 : scene.scene==='partly' ? 3 : 5;
+  const dark = ['overcast','rain','showers','thunder','thunderhail','snow','snowshowers'].includes(scene.scene);
+  for (let i=0;i<cover;i++){ const c = clouds[i]; c.x += c.v * (1 + windKmh/30); if (c.x > W+40) c.x = -40; drawCloud(c.x, c.y, c.s, dark); }
+  /* fog bands */
+  if (scene.scene === 'fog'){
+    for (let i=0;i<4;i++){ ctx.fillStyle = `rgba(230,238,248,${0.25 + 0.1*Math.sin(t/1200 + i)})`;
+      ctx.fillRect((t/60 + i*90) % (W+80) - 40, 60 + i*22, 90, 10); }
+  }
+  /* rain / drizzle / freezing */
+  if (['rain','showers','drizzle','freezing'].includes(scene.scene)){
+    const n = [0, 40, 90, 150][scene.intensity] || 40, slant = windKmh/12;
+    while (rain.length < n) rain.push({ x: Math.random()*W, y: Math.random()*H, l: 4+Math.random()*5 });
+    ctx.fillStyle = scene.scene==='freezing' ? '#a5f3fc' : '#4da3ff';
+    for (const d of rain){ d.y += 3 + scene.intensity; d.x += slant*0.3; if (d.y > 148){ d.y = -8; d.x = Math.random()*W; } ctx.fillRect(d.x, d.y, 1, d.l); }
+  } else rain = [];
+  /* snow */
+  if (['snow','snowshowers'].includes(scene.scene)){
+    const n = [0, 50, 110, 170][scene.intensity] || 50;
+    while (snow.length < n) snow.push({ x: Math.random()*W, y: Math.random()*H, p: Math.random()*6.28, s: 1+Math.floor(Math.random()*2) });
+    ctx.fillStyle = '#ffffff';
+    for (const f of snow){ f.y += 0.7 + scene.intensity*0.3; f.p += 0.02; f.x += Math.sin(f.p)*0.4 + windKmh/60; if (f.y > 148){ f.y = -4; f.x = Math.random()*W; } ctx.fillRect(f.x, f.y, f.s, f.s); }
+  } else snow = [];
+  /* thunder */
+  if (scene.scene === 'thunder' || scene.scene === 'thunderhail'){
+    if (t > nextFlash){ flashAt = t; nextFlash = t + 3000 + Math.random()*6000; }
+    if (t - flashAt < 180){ ctx.fillStyle = 'rgba(255,255,220,0.55)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffe45e'; let bx = 150, by = 20;
+      for (let i=0;i<6;i++){ const nx = bx + (Math.random()*14-7), ny = by + 14; ctx.fillRect(bx, by, 3, 14); bx = nx; by = ny; } }
+    if (scene.scene === 'thunderhail'){
+      ctx.fillStyle = '#ffffff';
+      for (let i=0;i<24;i++){ const hx = (i*37 + Math.floor(t/14)) % W, hy = (i*53 + Math.floor(t/9)) % 148; ctx.fillRect(hx, hy, 2, 2); }
+    }
+  }
+  drawGround(!isDayNow);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- dress advice (whole numbers only) ---------- */
+function dressAdvice(apparentC, code, wind, prob){
+  const items = [];
+  if (apparentC < -10) items.push('heavy parka', 'insulated boots', 'thermal layers', 'gloves', 'toque', 'scarf');
+  else if (apparentC < 0) items.push('winter coat', 'warm boots', 'gloves', 'toque');
+  else if (apparentC < 5) items.push('warm jacket', 'layers', 'gloves');
+  else if (apparentC < 10) items.push('light jacket', 'long sleeves');
+  else if (apparentC < 15) items.push('light jacket or sweater');
+  else if (apparentC < 20) items.push('t-shirt plus a light layer');
+  else if (apparentC < 25) items.push('t-shirt', 'shorts if you like');
+  else if (apparentC < 30) items.push('light breathable clothes', 'hat', 'sunscreen');
+  else items.push('minimal light clothing', 'hat', 'sunscreen', 'water bottle');
+  const sc = sceneFor(code, 1).scene;
+  if (['rain','showers','drizzle','freezing','thunder','thunderhail'].includes(sc)) items.push('waterproof jacket', 'umbrella', 'waterproof shoes');
+  if (['snow','snowshowers'].includes(sc)) items.push('snow boots', 'gloves');
+  if (prob >= 50 && !items.includes('umbrella')) items.push('umbrella just in case');
+  if (wind >= 40) items.push('windproof outer layer');
+  let line = `It feels like ${fmt(apparentC)} out there. Dress in ${items.slice(0,4).join(', ')}`;
+  if (items.length > 4) line += `, and bring ${items.slice(4).join(', ')}`;
+  line += '.';
+  if (sc === 'thunder' || sc === 'thunderhail') line += ' If thunder roars, head indoors.';
+  if (apparentC >= 25) line += ' Drink water and take shade breaks.';
+  return { line, items };
+}
+
+/* ---------- speech (chunked, delayed start, visible status) ---------- */
+const speakStatus = document.getElementById('speakStatus');
+let speakQueue = [], speaking = false;
+function setStatus(t){ speakStatus.textContent = t || ''; }
+function pickVoice(){
+  try {
+    const vs = speechSynthesis.getVoices();
+    return vs.find(v => v.lang && v.lang.toLowerCase().startsWith('en-ca'))
+        || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('en-us'))
+        || vs.find(v => v.lang && v.lang.toLowerCase().startsWith('en'))
+        || null;
+  } catch(e){ return null; }
+}
+if ('speechSynthesis' in window){
+  speechSynthesis.onvoiceschanged = () => {};
+}
+function speakNext(){
+  if (!speakQueue.length){ speaking = false; setStatus('Done.'); return; }
+  const text = speakQueue.shift();
+  const u = new SpeechSynthesisUtterance(text);
+  const v = pickVoice(); if (v) u.voice = v;
+  u.rate = 1;
+  u.onstart = () => setStatus('Speaking…');
+  u.onend = () => speakNext();
+  u.onerror = (e) => { if (e.error === 'canceled' || e.error === 'interrupted'){ speaking = false; setStatus(''); return; } speakNext(); };
+  speechSynthesis.speak(u);
+}
+function speak(text){
+  if (!('speechSynthesis' in window) || !text){
+    setStatus('Speech is not available in this view — open the page in a browser tab and try again.');
+    return;
+  }
+  try { speechSynthesis.cancel(); } catch(e){}
+  speakQueue = text.match(/[^.!?]+[.!?]+/g) || [text];
+  speaking = true; setStatus('Starting…');
+  /* Chrome quirk: speaking immediately after cancel() can cancel the new utterance too — wait a beat. */
+  setTimeout(() => { if (speaking) speakNext(); }, 120);
+}
+function stopSpeaking(){
+  speakQueue = []; speaking = false;
+  try { speechSynthesis.cancel(); } catch(e){}
+  setStatus('');
+}
+let lastData = null, speakHourlyText = '', speakWeeklyText = '';
+document.getElementById('btnStop').onclick = stopSpeaking;
+document.getElementById('btnSpeak').onclick = () => { if (lastData) speak(lastData.speakCurrent); };
+document.getElementById('btnSpeakH').onclick = () => speak(speakHourlyText);
+document.getElementById('btnSpeakW').onclick = () => speak(speakWeeklyText);
+
+/* ---------- controls ---------- */
+function setUnit(u){
+  unit = u;
+  document.getElementById('btnC').classList.toggle('active', u === 'C');
+  document.getElementById('btnF').classList.toggle('active', u === 'F');
+  if (lastData) render(lastData);
+}
+document.getElementById('btnC').onclick = () => setUnit('C');
+document.getElementById('btnF').onclick = () => setUnit('F');
+document.getElementById('btnFs').onclick = () => {
+  const st = document.getElementById('stage');
+  if (document.fullscreenElement){ document.exitFullscreen(); return; }
+  if (st.classList.contains('pseudo-fs')){ st.classList.remove('pseudo-fs'); return; }
+  if (st.requestFullscreen){
+    const p = st.requestFullscreen();
+    if (p && p.catch) p.catch(() => st.classList.add('pseudo-fs')); /* iPhone Safari: fall back to fixed layer */
+  } else st.classList.add('pseudo-fs');
+};
+document.getElementById('btnExitFs').onclick = (e) => {
+  e.stopPropagation();
+  document.getElementById('stage').classList.remove('pseudo-fs');
+  if (document.fullscreenElement) document.exitFullscreen();
+};
+document.getElementById('sky').onclick = () => {
+  const st = document.getElementById('stage');
+  if (document.fullscreenElement || st.classList.contains('pseudo-fs')) return;
+  if (st.requestFullscreen){ const p = st.requestFullscreen(); if (p && p.catch) p.catch(() => st.classList.add('pseudo-fs')); }
+  else st.classList.add('pseudo-fs');
+};
+
+/* ---------- render + load ---------- */
+function render(d){
+  const c = d.current, sc = sceneFor(c.weather_code, c.is_day);
+  scene = sc; isDayNow = c.is_day; windKmh = c.wind_speed_10m;
+  document.getElementById('bigTemp').textContent = fmt(c.temperature_2m);
+  document.getElementById('fsTemp').textContent = fmt(c.temperature_2m) + ' · ' + sc.label;
+  document.getElementById('condText').textContent = sc.label;
+  document.getElementById('metaText').textContent =
+    `Feels like ${fmt(c.apparent_temperature)} · Humidity ${Math.round(c.relative_humidity_2m)}% · Wind ${fmtWind(c.wind_speed_10m)} ${dirName(c.wind_direction_10m)} · Precipitation ${Math.round(c.precipitation)} mm`;
+  document.getElementById('updated').textContent = 'updated ' + new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+  /* hourly: next 24 hours from now */
+  const now = c.time.slice(0,13);
+  let start = d.hourly.time.findIndex(t => t.slice(0,13) >= now); if (start < 0) start = 0;
+  const hours = [];
+  for (let i = start; i < Math.min(start+24, d.hourly.time.length); i++) hours.push(i);
+  const strip = document.getElementById('hourly'); strip.innerHTML = '';
+  hours.forEach(i => {
+    const div = document.createElement('div'); div.className = 'hour';
+    const cv2 = document.createElement('canvas'); cv2.width = 48; cv2.height = 48;
+    drawIcon(cv2, d.hourly.weather_code[i], d.hourly.is_day[i]);
+    div.innerHTML = `<div class="t">${hourLabel(d.hourly.time[i])}</div>`;
+    div.appendChild(cv2);
+    const t1 = document.createElement('div'); t1.textContent = fmt(d.hourly.temperature_2m[i]); div.appendChild(t1);
+    const p1 = document.createElement('div'); p1.className = 'pp'; p1.textContent = `${d.hourly.precipitation_probability[i] ?? 0}% precip`; div.appendChild(p1);
+    strip.appendChild(div);
+  });
+  /* weekly */
+  const wk = document.getElementById('weekly'); wk.innerHTML = '';
+  d.daily.time.forEach((day, i) => {
+    const div = document.createElement('div'); div.className = 'day';
+    const cv2 = document.createElement('canvas'); cv2.width = 48; cv2.height = 48;
+    drawIcon(cv2, d.daily.weather_code[i], 1);
+    div.innerHTML = `<div class="t">${i === 0 ? 'Today' : dayName(day)}</div>`;
+    div.appendChild(cv2);
+    const t2 = document.createElement('div'); t2.textContent = `${fmt(d.daily.temperature_2m_max[i])} / ${fmt(d.daily.temperature_2m_min[i])}`; div.appendChild(t2);
+    const p2 = document.createElement('div'); p2.className = 'pp'; p2.textContent = `${d.daily.precipitation_probability_max[i] ?? 0}% precip`; div.appendChild(p2);
+    wk.appendChild(div);
+  });
+  /* dress */
+  const dr = dressAdvice(c.apparent_temperature, c.weather_code, c.wind_speed_10m, d.daily.precipitation_probability_max[0] ?? 0);
+  document.getElementById('dressLine').textContent = dr.line;
+  document.getElementById('dressChips').innerHTML = dr.items.map(it => `<span class="chip">${it}</span>`).join('');
+  /* speak texts */
+  lastData = d;
+  d.speakCurrent = `It is ${fmt(c.temperature_2m)}, feels like ${fmt(c.apparent_temperature)}, ${sc.label}. Humidity ${Math.round(c.relative_humidity_2m)} percent. Wind ${fmtWind(c.wind_speed_10m)} from the ${dirName(c.wind_direction_10m)}. ${dr.line}`;
+  speakHourlyText = 'Hourly forecast. ' + hours.slice(0,12).map(i =>
+    `${hourLabel(d.hourly.time[i])}: ${fmt(d.hourly.temperature_2m[i])}, ${sceneFor(d.hourly.weather_code[i], d.hourly.is_day[i]).label}, ${d.hourly.precipitation_probability[i] ?? 0} percent chance of precipitation.`).join(' ');
+  speakWeeklyText = 'Seven day forecast. ' + d.daily.time.map((day, i) =>
+    `${i === 0 ? 'Today' : dayName(day)}: ${sceneFor(d.daily.weather_code[i], 1).label}, high ${fmt(d.daily.temperature_2m_max[i])}, low ${fmt(d.daily.temperature_2m_min[i])}.`).join(' ');
+}
+async function load(){
+  try {
+    const r = await fetch(API);
+    if (!r.ok) throw new Error('weather service returned ' + r.status);
+    const d = await r.json();
+    if (!d.current) throw new Error('weather service returned no current data');
+    render(d); lastData = d;
+  } catch(e){
+    const el = document.getElementById('condText');
+    el.textContent = 'Sky data unavailable (' + (e && e.message ? e.message : 'network blocked') + ') — tap this line to retry.';
+    el.style.cursor = 'pointer'; el.style.pointerEvents = 'auto';
+    el.onclick = () => { el.textContent = 'Retrying…'; el.onclick = null; load(); };
+  }
+}
+load(); setInterval(load, 10*60*1000);
+</script>
+</body>
+</html>

@@ -2,40 +2,46 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="The Abb Lab — ABBEYO ENTERTAINMENT. Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, and leave Time on a screen.">
-  <meta name="keywords" content="The Abb Lab, ABBEYO Entertainment, Abbeyo Pong, Abbeyo Pinball, Abbeyo Radio, Time">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="The Abb Lab — ABBEYO ENTERTAINMENT. Terminal interface. Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, check Weather, and leave Time on a screen.">
+  <meta name="keywords" content="The Abb Lab, ABBEYO Entertainment, Abbeyo Pong, Abbeyo Pinball, Abbeyo Radio, Weather, Time">
   <meta name="author" content="ABBEYO ENTERTAINMENT">
-  <meta name="theme-color" content="#0a0b0f">
+  <meta name="theme-color" content="#010401">
 
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://theabblab.com/">
   <meta property="og:title" content="The Abb Lab — ABBEYO ENTERTAINMENT">
-  <meta property="og:description" content="Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, and leave Time on a screen — creative releases from The Abb Lab.">
+  <meta property="og:description" content="Terminal interface. Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, check Weather, and leave Time on a screen.">
   <meta property="og:site_name" content="The Abb Lab">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="The Abb Lab — ABBEYO ENTERTAINMENT">
-  <meta name="twitter:description" content="Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, and leave Time on a screen — creative releases from The Abb Lab.">
+  <meta name="twitter:description" content="Terminal interface. Play ABBEYO PONG and ABBEYO PINBALL, stream ABBEYO RADIO, check Weather, and leave Time on a screen.">
 
-  <title>The Abb Lab — ABBEYO ENTERTAINMENT</title>
+  <title>THE ABB LAB // TERMINAL</title>
 
   <link rel="icon" type="image/svg+xml" href="assets/favicon/favicon.svg">
   <link rel="canonical" href="https://theabblab.com/">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
+<canvas id="rain" aria-hidden="true"></canvas>
+<div class="scanlines" id="scanlines" aria-hidden="true"></div>
 
-  <header class="site-header" id="header">
+<div class="wrap" id="wrap">
+
+  <!-- ======== HEADER / NAV ======== -->
+  <header class="site-header" id="header" role="banner">
     <nav class="nav container" aria-label="Main navigation">
       <a href="#hero" class="nav__logo" aria-label="The Abb Lab — Home">
-        <img src="assets/logo/logo.svg" alt="" width="36" height="36" class="nav__logo-icon">
-        <span class="nav__logo-text">The Abb Lab</span>
+        <span class="nav__logo-icon">▲</span>
+        <span class="nav__logo-text">THE_ABB_LAB</span>
       </a>
 
       <button class="nav__toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="navMenu">
@@ -45,160 +51,136 @@
       </button>
 
       <ul class="nav__menu" id="navMenu">
-        <li><a href="#games" class="nav__link">Games</a></li>
-        <li><a href="#radio" class="nav__link">Radio</a></li>
-        <li><a href="time/" class="nav__link">Time</a></li>
+        <li><a href="#modules" class="nav__link">./MODULES</a></li>
+        <li><a href="weather/" class="nav__link">./WEATHER</a></li>
+        <li><a href="time/" class="nav__link">./TIME</a></li>
       </ul>
     </nav>
   </header>
 
-  <main>
+  <!-- ======== HERO ======== -->
+  <section class="hero" id="hero" aria-labelledby="hero-heading">
+    <div class="hero__content container">
+      <p class="hero__eyebrow reveal">ABBEYO@ABBLAB:~$ ./boot --mode=terminal</p>
+      <h1 class="hero__title reveal" id="hero-heading">
+        THE ABB<br><span class="thin">LAB</span>_
+      </h1>
+      <p class="hero__tagline reveal">A Collection of creative creations</p>
+      <p class="hero__lede reveal">ABBEYO ENTERTAINMENT — a wealth &amp; creation platform. Videos, machines, experiments and one very opinionated AI, all running from LaSalle, Ontario.</p>
+      <div class="hero__actions reveal">
+        <a class="btn btn--solid" href="#modules">[ ENTER_THE_LAB ]</a>
+        <a class="btn btn--ghost" href="weather/">[ CHECK_WEATHER ]</a>
+        <a class="btn btn--ghost" href="time/">[ OPEN_TIME ]</a>
+      </div>
+    </div>
+  </section>
 
-    <section class="hero" id="hero" aria-labelledby="hero-heading">
-      <div class="hero__bg" aria-hidden="true">
-        <div class="hero__logo-bg">
-          <span class="hero__logo-line hero__logo-line--top">The</span>
-          <span class="hero__logo-line hero__logo-line--main">Abb Lab</span>
-        </div>
-        <div class="hero__grid"></div>
-        <div class="hero__glow hero__glow--teal"></div>
-        <div class="hero__glow hero__glow--purple"></div>
-        <div class="hero__particles" id="particles"></div>
+  <!-- ======== MODULES GRID ======== -->
+  <section class="modules-section section" id="modules" aria-labelledby="modules-heading">
+    <div class="container">
+      <div class="section__header reveal">
+        <span class="section__label">ACTIVE_MODULES</span>
+        <h2 class="section__title" id="modules-heading">LAB_ARCHITECTURE</h2>
+        <p class="section__desc">Playable experiments, live streams, and utilities from the lab.</p>
       </div>
 
-      <div class="hero__content container">
-        <p class="hero__eyebrow reveal">The ABBEYO ENTERTAINMENT Company</p>
-        <h1 class="hero__title reveal" id="hero-heading">
-          A Collection of creative creations
-        </h1>
-        <p class="hero__tagline reveal">
-          Play, listen, or leave a clock running — ABBEYO PONG, ABBEYO PINBALL, ABBEYO RADIO, and Time.
-        </p>
-        <div class="hero__actions reveal">
-          <a href="games/pong.html" class="btn btn--primary">Play Pong</a>
-          <a href="games/pinball.html" class="btn btn--primary">Play Pinball</a>
-          <a href="audio/abbeyo-radio.html" class="btn btn--ghost">Listen to Radio</a>
-          <a href="time/" class="btn btn--ghost">Open Time</a>
-        </div>
-        <div class="hero__scroll reveal" aria-hidden="true">
-          <span class="hero__scroll-text">Scroll</span>
-          <span class="hero__scroll-line"></span>
-        </div>
+      <div class="grid" id="moduleGrid">
+        <!-- PONG -->
+        <a href="games/pong.html" class="panel module-card reveal" aria-label="ABBEYO PONG — Classic arcade Pong">
+          <div class="module-card__visual module-card__visual--pong">
+            <span class="module-card__live">PLAY</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">ABBEYO_PONG</h3>
+            <p class="module-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
+            <span class="module-card__cta">LAUNCH_GAME</span>
+          </div>
+        </a>
+
+        <!-- PINBALL -->
+        <a href="games/pinball.html" class="panel module-card reveal" aria-label="ABBEYO PINBALL — Z left, / right, Space to launch">
+          <div class="module-card__visual module-card__visual--pinball">
+            <span class="module-card__live">PLAY</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">ABBEYO_PINBALL</h3>
+            <p class="module-card__desc">Z left, / right, Space to launch.</p>
+            <span class="module-card__cta">LAUNCH_GAME</span>
+          </div>
+        </a>
+
+        <!-- RADIO -->
+        <a href="audio/abbeyo-radio.html" class="panel module-card reveal" aria-label="ABBEYO RADIO — Premium internet radio">
+          <div class="module-card__visual module-card__visual--radio">
+            <span class="module-card__live">LIVE</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">ABBEYO_RADIO</h3>
+            <p class="module-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
+            <span class="module-card__cta">LAUNCH_PLAYER</span>
+          </div>
+        </a>
+
+        <!-- TIME -->
+        <a href="time/" class="panel module-card reveal" aria-label="TIME — Full-screen clock">
+          <div class="module-card__visual module-card__visual--time">
+            <span class="module-card__live module-card__live--still">CLOCK</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">TIME</h3>
+            <p class="module-card__desc">Full-screen clock, readable from across the room. 24-hour time, colour, location, and a night-to-day brightness control.</p>
+            <span class="module-card__cta">OPEN_CLOCK</span>
+          </div>
+        </a>
+
+        <!-- WEATHER -->
+        <a href="weather/" class="panel module-card reveal" aria-label="WEATHER — Pixel art weather screensaver">
+          <div class="module-card__visual module-card__visual--weather">
+            <span class="module-card__live">LIVE</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">WEATHER</h3>
+            <p class="module-card__desc">Living pixel-art sky for LaSalle, ON. Hourly + 7-day forecast, dress advice, C/F toggle, speak buttons, fullscreen art mode. No visible source attribution.</p>
+            <span class="module-card__cta">OPEN_WEATHER</span>
+          </div>
+        </a>
+
+        <!-- FLEET / STATUS -->
+        <a href="#fleet" class="panel module-card reveal" aria-label="FLEET — Lab status and signal strength">
+          <div class="module-card__visual module-card__visual--fleet">
+            <span class="module-card__live module-card__live--still">ONLINE</span>
+          </div>
+          <div class="module-card__body">
+            <h3 class="module-card__title">FLEET_STATUS</h3>
+            <p class="module-card__desc">Operator: Nicholas Abbey · Base: LaSalle, Ontario · AI Core: Clara (fleet lead) · Channel: Abbeyo Wow — YouTube Shorts</p>
+            <span class="module-card__cta">VIEW_SIGNALS</span>
+          </div>
+        </a>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <section class="library-section section" id="games" aria-labelledby="games-heading">
-      <div class="container">
-        <div class="library-section__header reveal">
-          <span class="section__label">Games</span>
-          <h2 class="section__title" id="games-heading">From the Arcade</h2>
-          <p class="section__desc">Playable experiments from the lab.</p>
-        </div>
-        <div class="media-grid">
-          <a href="games/pong.html" class="media-card media-card--featured reveal">
-            <div class="media-card__visual media-card__visual--pong">
-              <span class="media-card__live">Play</span>
-            </div>
-            <div class="media-card__body">
-              <span class="media-card__tag">Now Available</span>
-              <h3 class="media-card__title">ABBEYO PONG</h3>
-              <p class="media-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
-              <span class="media-card__cta">
-                Launch Game
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-            </div>
-          </a>
-          <a href="games/pinball.html" class="media-card media-card--featured reveal">
-            <div class="media-card__visual media-card__visual--pinball">
-              <span class="media-card__live">Play</span>
-            </div>
-            <div class="media-card__body">
-              <span class="media-card__tag">Now Available</span>
-              <h3 class="media-card__title">ABBEYO PINBALL</h3>
-              <p class="media-card__desc">Z left, / right, Space to launch.</p>
-              <span class="media-card__cta">
-                Launch Game
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section class="library-section library-section--alt section" id="radio" aria-labelledby="radio-heading">
-      <div class="container">
-        <div class="library-section__header reveal">
-          <span class="section__label">Radio</span>
-          <h2 class="section__title" id="radio-heading">On Air</h2>
-          <p class="section__desc">Stream live stations from the lab.</p>
-        </div>
-        <div class="media-grid media-grid--single">
-          <a href="audio/abbeyo-radio.html" class="media-card media-card--featured reveal">
-            <div class="media-card__visual media-card__visual--radio">
-              <span class="media-card__live">Live</span>
-            </div>
-            <div class="media-card__body">
-              <span class="media-card__tag">Now Available</span>
-              <h3 class="media-card__title">ABBEYO RADIO</h3>
-              <p class="media-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
-              <span class="media-card__cta">
-                Launch Player
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section class="library-section section" id="time" aria-labelledby="time-heading">
-      <div class="container">
-        <div class="library-section__header reveal">
-          <span class="section__label">Time</span>
-          <h2 class="section__title" id="time-heading">On the Wall</h2>
-          <p class="section__desc">A clock you can leave running on a laptop or monitor.</p>
-        </div>
-        <div class="media-grid media-grid--single">
-          <a href="time/" class="media-card media-card--featured reveal">
-            <div class="media-card__visual media-card__visual--time">
-              <span class="media-card__live media-card__live--still">Clock</span>
-            </div>
-            <div class="media-card__body">
-              <span class="media-card__tag">Now Available</span>
-              <h3 class="media-card__title">TIME</h3>
-              <p class="media-card__desc">Full-screen clock, readable from across the room. 24-hour time, colour, location, and a night-to-day brightness control.</p>
-              <span class="media-card__cta">
-                Open Clock
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              </span>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
+  <!-- ======== FOOTER ======== -->
   <footer class="footer">
     <div class="container footer__inner">
       <div class="footer__brand">
-        <img src="assets/logo/logo.svg" alt="" width="28" height="28">
+        <span class="footer__logo">▲</span>
         <div>
-          <span class="footer__name">The Abb Lab</span>
-          <span class="footer__parent">The ABBEYO ENTERTAINMENT Company</span>
+          <span class="footer__name">THE_ABB_LAB</span>
+          <span class="footer__parent">ABBEYO ENTERTAINMENT</span>
         </div>
       </div>
       <p class="footer__copy">&copy; <span id="year"></span> ABBEYO ENTERTAINMENT. All rights reserved.</p>
       <nav class="footer__nav" aria-label="Footer navigation">
-        <a href="#games">Games</a>
-        <a href="#radio">Radio</a>
-        <a href="time/">Time</a>
+        <a href="#modules">./MODULES</a>
+        <a href="weather/">./WEATHER</a>
+        <a href="time/">./TIME</a>
       </nav>
     </div>
   </footer>
 
-  <script src="script.js?v=5" defer></script>
+</div>
+
+<script src="script.js?v=6" defer></script>
 </body>
 </html>

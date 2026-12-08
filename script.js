@@ -1,6 +1,6 @@
 /**
- * The Abb Lab — ABBEYO ENTERTAINMENT
- * Navigation, scroll reveals
+ * The Abb Lab — Terminal Theme (Matrix Green + Share Tech Mono)
+ * Navigation, scroll reveals, matrix rain, effects toggles
  */
 
 (function () {
@@ -11,8 +11,14 @@
   const navMenu = document.getElementById('navMenu');
   const navLinks = document.querySelectorAll('.nav__link');
   const reveals = document.querySelectorAll('.reveal');
-  const particlesContainer = document.getElementById('particles');
   const yearEl = document.getElementById('year');
+  const rainCanvas = document.getElementById('rain');
+  const scanlines = document.getElementById('scanlines');
+
+  // Matrix rain state
+  let rainOn = true;
+  let rainCols = [];
+  const RAIN_CHARS = '01<>/\\|#$%&@ABBEYOLAB';
 
   function init() {
     setYear();
@@ -21,8 +27,9 @@
     initSmoothScroll();
     initScrollReveal();
     initActiveNav();
-    initParticles();
     initHeroReveal();
+    initMatrixRain();
+    initScanlines();
   }
 
   function setYear() {
@@ -75,10 +82,7 @@
   }
 
   function scrollToElement(el) {
-    const headerOffset = parseInt(
-      getComputedStyle(document.documentElement).getPropertyValue('--header-height') || '72',
-      10
-    );
+    const headerOffset = 56; // var(--header-height)
     const top = el.getBoundingClientRect().top + window.scrollY - headerOffset;
     window.scrollTo({ top, behavior: 'smooth' });
   }
@@ -145,28 +149,51 @@
     onScroll();
   }
 
-  function initParticles() {
-    if (!particlesContainer) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  // Matrix rain animation
+  function initMatrixRain() {
+    if (!rainCanvas) return;
 
-    const count = window.innerWidth < 768 ? 12 : 24;
-
-    for (let i = 0; i < count; i++) {
-      const particle = document.createElement('span');
-      particle.className = 'particle';
-
-      particle.style.cssText = `
-        left: ${Math.random() * 100}%;
-        bottom: ${Math.random() * 30}%;
-        width: ${2 + Math.random() * 3}px;
-        height: ${2 + Math.random() * 3}px;
-        animation-duration: ${6 + Math.random() * 8}s;
-        animation-delay: ${Math.random() * 8}s;
-        background: ${Math.random() > 0.5 ? '#2dd4bf' : '#8b5cf6'};
-      `;
-
-      particlesContainer.appendChild(particle);
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      rainCanvas.style.display = 'none';
+      return;
     }
+
+    const ctx = rainCanvas.getContext('2d');
+
+    function sizeRain() {
+      rainCanvas.width = window.innerWidth;
+      rainCanvas.height = window.innerHeight;
+      const n = Math.floor(rainCanvas.width / 18);
+      rainCols = [];
+      for (let i = 0; i < n; i++) rainCols.push(Math.random() * -60);
+    }
+
+    sizeRain();
+    window.addEventListener('resize', sizeRain);
+
+    function drawRain(t) {
+      if (!rainOn) return;
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillRect(0, 0, rainCanvas.width, rainCanvas.height);
+      ctx.font = '15px monospace';
+      // Get current neon color from CSS variable
+      const rootStyle = getComputedStyle(document.documentElement);
+      ctx.fillStyle = rootStyle.getPropertyValue('--neon').trim() || '#00ff66';
+      for (let i = 0; i < rainCols.length; i++) {
+        const ch = RAIN_CHARS[Math.floor(Math.random() * RAIN_CHARS.length)];
+        ctx.fillText(ch, i * 18, rainCols[i] * 18);
+        if (rainCols[i] * 18 > rainCanvas.height && Math.random() > 0.976) rainCols[i] = 0;
+        rainCols[i]++;
+      }
+    }
+
+    setInterval(drawRain, 66);
+  }
+
+  function initScanlines() {
+    // Scanlines are pure CSS, no JS needed
+    // Could add a toggle later if desired
   }
 
   if (document.readyState === 'loading') {
