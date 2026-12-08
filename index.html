@@ -56,9 +56,15 @@
       THE_ABB_LAB
     </a>
     <div class="site-nav__links">
-      <a href="#modules">./MODULES</a>
-      <a href="weather/">./WEATHER</a>
-      <a href="time/">./TIME</a>
+      <a href="#time">./TIME</a>
+      <a href="#weather">./WEATHER</a>
+      <a href="#radio">./RADIO</a>
+      <a href="#games">./GAMES</a>
+      <a href="#audio">./AUDIO</a>
+      <a href="#documents">./DOCUMENTS</a>
+      <a href="#pictures">./PICTURES</a>
+      <a href="#programs">./PROGRAMS</a>
+      <a href="#video">./VIDEO</a>
     </div>
   </nav>
 
@@ -72,58 +78,22 @@
       <p class="hero__tagline">A Collection of creative creations</p>
       
       <div class="hero__actions">
-        <a class="btn btn--solid" href="#modules">[ ENTER_THE_LAB ]</a>
-        <a class="btn btn--ghost" href="weather/">[ CHECK_WEATHER ]</a>
-        <a class="btn btn--ghost" href="time/">[ OPEN_TIME ]</a>
+        <a class="btn btn--solid" href="#time">[ ENTER_THE_LAB ]</a>
+        <a class="btn btn--ghost" href="#weather">[ CHECK_WEATHER ]</a>
+        <a class="btn btn--ghost" href="#games">[ PLAY_GAMES ]</a>
       </div>
     </div>
   </section>
 
-  <!-- ======== MODULES GRID ======== -->
-  <section class="modules-section section" id="modules" aria-labelledby="modules-heading">
+  <!-- ======== TIME ======== -->
+  <section class="section" id="time" aria-labelledby="time-heading">
     <div class="section__header">
-      <span class="section__label">ACTIVE_MODULES</span>
-      <h2 class="section__title" id="modules-heading">LAB_ARCHITECTURE</h2>
-      <p class="section__desc">Playable experiments, live streams, and utilities from the lab.</p>
+      <span class="section__label">01 // TIME</span>
+      <h2 class="section__title" id="time-heading">TIME</h2>
+      <p class="section__desc">A clock you can leave on a screen.</p>
     </div>
 
-    <div class="grid" id="moduleGrid">
-      <!-- PONG -->
-      <a href="games/pong.html" class="panel module-card" aria-label="ABBEYO PONG — Classic arcade Pong">
-        <div class="module-card__visual module-card__visual--pong">
-          <span class="module-card__live">PLAY</span>
-        </div>
-        <div class="module-card__body">
-          <h3 class="module-card__title">ABBEYO_PONG</h3>
-          <p class="module-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
-          <span class="module-card__cta">LAUNCH_GAME</span>
-        </div>
-      </a>
-
-      <!-- PINBALL -->
-      <a href="games/pinball.html" class="panel module-card" aria-label="ABBEYO PINBALL — Z left, / right, Space to launch">
-        <div class="module-card__visual module-card__visual--pinball">
-          <span class="module-card__live">PLAY</span>
-        </div>
-        <div class="module-card__body">
-          <h3 class="module-card__title">ABBEYO_PINBALL</h3>
-          <p class="module-card__desc">Z left, / right, Space to launch.</p>
-          <span class="module-card__cta">LAUNCH_GAME</span>
-        </div>
-      </a>
-
-      <!-- RADIO -->
-      <a href="audio/abbeyo-radio.html" class="panel module-card" aria-label="ABBEYO RADIO — Premium internet radio">
-        <div class="module-card__visual module-card__visual--radio">
-          <span class="module-card__live">LIVE</span>
-        </div>
-        <div class="module-card__body">
-          <h3 class="module-card__title">ABBEYO_RADIO</h3>
-          <p class="module-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
-          <span class="module-card__cta">LAUNCH_PLAYER</span>
-        </div>
-      </a>
-
+    <div class="grid">
       <!-- TIME -->
       <a href="time/" class="panel module-card" aria-label="TIME — Full-screen clock">
         <div class="module-card__visual module-card__visual--time">
@@ -135,7 +105,18 @@
           <span class="module-card__cta">OPEN_CLOCK</span>
         </div>
       </a>
+    </div>
+  </section>
 
+  <!-- ======== WEATHER ======== -->
+  <section class="section" id="weather" aria-labelledby="weather-heading">
+    <div class="section__header">
+      <span class="section__label">02 // WEATHER</span>
+      <h2 class="section__title" id="weather-heading">WEATHER</h2>
+      <p class="section__desc">Live sky for LaSalle, ON — right here on the page.</p>
+    </div>
+
+    <div class="grid">
       <!-- WEATHER (linked page) -->
       <a href="weather/" class="panel module-card" aria-label="WEATHER — Pixel art weather screensaver">
         <div class="module-card__visual module-card__visual--weather">
@@ -145,18 +126,6 @@
           <h3 class="module-card__title">WEATHER</h3>
           <p class="module-card__desc">Living pixel-art sky for LaSalle, ON. Hourly + 7-day forecast, dress advice, C/F toggle, speak buttons, fullscreen art mode. No visible source attribution.</p>
           <span class="module-card__cta">OPEN_WEATHER</span>
-        </div>
-      </a>
-
-      <!-- FLEET / STATUS -->
-      <a href="#fleet" class="panel module-card" aria-label="FLEET — Lab status and signal strength">
-        <div class="module-card__visual module-card__visual--fleet">
-          <span class="module-card__live module-card__live--still">ONLINE</span>
-        </div>
-        <div class="module-card__body">
-          <h3 class="module-card__title">FLEET_STATUS</h3>
-          <p class="module-card__desc">AI Core: Clara (fleet lead) · Channel: Abbeyo Wow — YouTube Shorts</p>
-          <span class="module-card__cta">VIEW_SIGNALS</span>
         </div>
       </a>
 
@@ -182,6 +151,202 @@
     </div>
   </section>
 
+  <!-- ======== RADIO ======== -->
+  <section class="section" id="radio" aria-labelledby="radio-heading">
+    <div class="section__header">
+      <span class="section__label">03 // RADIO</span>
+      <h2 class="section__title" id="radio-heading">RADIO</h2>
+      <p class="section__desc">Live radio from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- RADIO -->
+      <a href="audio/abbeyo-radio.html" class="panel module-card" aria-label="ABBEYO RADIO — Premium internet radio">
+        <div class="module-card__visual module-card__visual--radio">
+          <span class="module-card__live">LIVE</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_RADIO</h3>
+          <p class="module-card__desc">Premium internet radio — classic hits and curated stations. Presets, live now-playing, and retro LCD vibes.</p>
+          <span class="module-card__cta">LAUNCH_PLAYER</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ======== GAMES ======== -->
+  <section class="section" id="games" aria-labelledby="games-heading">
+    <div class="section__header">
+      <span class="section__label">04 // GAMES</span>
+      <h2 class="section__title" id="games-heading">GAMES</h2>
+      <p class="section__desc">Playable games from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- PONG -->
+      <a href="games/pong.html" class="panel module-card" aria-label="ABBEYO PONG — Classic arcade Pong">
+        <div class="module-card__visual module-card__visual--pong">
+          <span class="module-card__live">PLAY</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_PONG</h3>
+          <p class="module-card__desc">Classic arcade Pong — two-player couch battles or solo vs Abbeyo AI. W/S and arrow keys.</p>
+          <span class="module-card__cta">LAUNCH_GAME</span>
+        </div>
+      </a>
+
+      <!-- PINBALL -->
+      <a href="games/pinball.html" class="panel module-card" aria-label="ABBEYO PINBALL — Z left, / right, Space to launch">
+        <div class="module-card__visual module-card__visual--pinball">
+          <span class="module-card__live">PLAY</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">ABBEYO_PINBALL</h3>
+          <p class="module-card__desc">Z left, / right, Space to launch.</p>
+          <span class="module-card__cta">LAUNCH_GAME</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <!-- ======== AUDIO ======== -->
+  <section class="section" id="audio" aria-labelledby="audio-heading">
+    <div class="section__header">
+      <span class="section__label">05 // AUDIO</span>
+      <h2 class="section__title" id="audio-heading">AUDIO</h2>
+      <p class="section__desc">Sounds from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- AUDIO — coming soon -->
+      <div class="panel module-card" aria-label="AUDIO — Coming soon">
+        <div class="module-card__visual">
+          <span class="module-card__live module-card__live--still">SOON</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">AUDIO</h3>
+          <p class="module-card__desc">Coming soon — new audio from the lab.</p>
+          <span class="module-card__cta">COMING_SOON</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== DOCUMENTS ======== -->
+  <section class="section" id="documents" aria-labelledby="documents-heading">
+    <div class="section__header">
+      <span class="section__label">06 // DOCUMENTS</span>
+      <h2 class="section__title" id="documents-heading">DOCUMENTS</h2>
+      <p class="section__desc">Files and notes from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- DOCUMENTS — coming soon -->
+      <div class="panel module-card" aria-label="DOCUMENTS — Coming soon">
+        <div class="module-card__visual">
+          <span class="module-card__live module-card__live--still">SOON</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">DOCUMENTS</h3>
+          <p class="module-card__desc">Coming soon — documents from the lab.</p>
+          <span class="module-card__cta">COMING_SOON</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== PICTURES ======== -->
+  <section class="section" id="pictures" aria-labelledby="pictures-heading">
+    <div class="section__header">
+      <span class="section__label">07 // PICTURES</span>
+      <h2 class="section__title" id="pictures-heading">PICTURES</h2>
+      <p class="section__desc">Images from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- PICTURES — coming soon -->
+      <div class="panel module-card" aria-label="PICTURES — Coming soon">
+        <div class="module-card__visual">
+          <span class="module-card__live module-card__live--still">SOON</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">PICTURES</h3>
+          <p class="module-card__desc">Coming soon — pictures from the lab.</p>
+          <span class="module-card__cta">COMING_SOON</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== PROGRAMS ======== -->
+  <section class="section" id="programs" aria-labelledby="programs-heading">
+    <div class="section__header">
+      <span class="section__label">08 // PROGRAMS</span>
+      <h2 class="section__title" id="programs-heading">PROGRAMS</h2>
+      <p class="section__desc">Tools and programs from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- PROGRAMS — coming soon -->
+      <div class="panel module-card" aria-label="PROGRAMS — Coming soon">
+        <div class="module-card__visual">
+          <span class="module-card__live module-card__live--still">SOON</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">PROGRAMS</h3>
+          <p class="module-card__desc">Coming soon — programs from the lab.</p>
+          <span class="module-card__cta">COMING_SOON</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== VIDEO ======== -->
+  <section class="section" id="video" aria-labelledby="video-heading">
+    <div class="section__header">
+      <span class="section__label">09 // VIDEO</span>
+      <h2 class="section__title" id="video-heading">VIDEO</h2>
+      <p class="section__desc">Video from the lab.</p>
+    </div>
+
+    <div class="grid">
+      <!-- VIDEO — coming soon -->
+      <div class="panel module-card" aria-label="VIDEO — Coming soon">
+        <div class="module-card__visual">
+          <span class="module-card__live module-card__live--still">SOON</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">VIDEO</h3>
+          <p class="module-card__desc">Coming soon — video from the lab.</p>
+          <span class="module-card__cta">COMING_SOON</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== FLEET / STATUS ======== -->
+  <section class="section" id="fleet" aria-labelledby="fleet-heading">
+    <div class="section__header">
+      <span class="section__label">STATUS</span>
+      <h2 class="section__title" id="fleet-heading">FLEET_STATUS</h2>
+      <p class="section__desc">Lab status and signal strength.</p>
+    </div>
+
+    <div class="grid">
+      <!-- FLEET / STATUS -->
+      <a href="#fleet" class="panel module-card" aria-label="FLEET — Lab status and signal strength">
+        <div class="module-card__visual module-card__visual--fleet">
+          <span class="module-card__live module-card__live--still">ONLINE</span>
+        </div>
+        <div class="module-card__body">
+          <h3 class="module-card__title">FLEET_STATUS</h3>
+          <p class="module-card__desc">AI Core: Clara (fleet lead) · Channel: Abbeyo Wow — YouTube Shorts</p>
+          <span class="module-card__cta">VIEW_SIGNALS</span>
+        </div>
+      </a>
+    </div>
+  </section>
+
   <!-- ======== FOOTER ======== -->
   <footer class="footer">
     <div class="footer__inner">
@@ -194,15 +359,21 @@
       </div>
       <p class="footer__copy">&copy; <span id="year"></span> ABBEYO ENTERTAINMENT. All rights reserved.</p>
       <nav class="footer__nav" aria-label="Footer navigation">
-        <a href="#modules">./MODULES</a>
-        <a href="weather/">./WEATHER</a>
-        <a href="time/">./TIME</a>
+        <a href="#time">./TIME</a>
+        <a href="#weather">./WEATHER</a>
+        <a href="#radio">./RADIO</a>
+        <a href="#games">./GAMES</a>
+        <a href="#audio">./AUDIO</a>
+        <a href="#documents">./DOCUMENTS</a>
+        <a href="#pictures">./PICTURES</a>
+        <a href="#programs">./PROGRAMS</a>
+        <a href="#video">./VIDEO</a>
       </nav>
     </div>
   </footer>
 
 </div>
 
-<script src="script.js?v=7" defer></script>
+<script src="script.js?v=8" defer></script>
 </body>
 </html>

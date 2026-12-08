@@ -202,3 +202,107 @@
     init();
   }
 })();
+/**
+ * Homepage weather panel feeder (appended fix).
+ * Fetches current + hourly conditions for LaSalle, ON and fills the
+ * embedded panel (wxTemp, wxCond, wxMeta, wxWind, wxHumidity,
+ * wxPressure, wxSun, wxHours). Fully guarded: if the panel is not on
+ * the page, or the request fails, it does nothing visible.
+ * No source attribution is shown anywhere on the page.
+ */
+(function () {
+  'use strict';
+
+  var panel = document.getElementById('weatherPanel');
+  var elTemp = document.getElementById('wxTemp');
+  if (!panel || !elTemp) return;
+
+  var elCond = document.getElementById('wxCond');
+  var elMeta = document.getElementById('wxMeta');
+  var elWind = document.getElementById('wxWind');
+  var elHumidity = document.getElementById('wxHumidity');
+  var elPressure = document.getElementById('wxPressure');
+  var elSun = document.getElementById('wxSun');
+  var elHours = document.getElementById('wxHours');
+
+  var API_URL = 'https://api.open-meteo.com/v1/forecast'
+    + '?latitude=42.25&longitude=-83.083'
+    + '&current=temperature_2m,relative_humidity_2m,weather_code,surface_pressure_msl,wind_speed_10m,wind_direction_10m'
+    + '&hourly=temperature_2m,weather_code'
+    + '&daily=sunrise,sunset'
+    + '&timezone=America%2FToronto&forecast_days=2';
+
+  var WX_TEXT = {
+    0: 'CLEAR SKY', 1: 'MAINLY CLEAR', 2: 'PARTLY CLOUDY', 3: 'OVERCAST',
+    45: 'FOG', 48: 'FOG',
+    51: 'LIGHT DRIZZLE', 53: 'DRIZZLE', 55: 'DRIZZLE',
+    56: 'FREEZING DRIZZLE', 57: 'FREEZING DRIZZLE',
+    61: 'LIGHT RAIN', 63: 'RAIN', 65: 'HEAVY RAIN',
+    66: 'FREEZING RAIN', 67: 'FREEZING RAIN',
+    71: 'LIGHT SNOW', 73: 'SNOW', 75: 'HEAVY SNOW', 77: 'SNOW GRAINS',
+    80: 'LIGHT SHOWERS', 81: 'SHOWERS', 82: 'HEAVY SHOWERS',
+    85: 'SNOW SHOWERS', 86: 'SNOW SHOWERS',
+    95: 'THUNDERSTORM', 96: 'THUNDERSTORM + HAIL', 99: 'THUNDERSTORM + HAIL'
+  };
+
+  function compass(deg) {
+    var dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    return dirs[Math.round(deg / 45) % 8];
+  }
+
+  function hhmm(iso) {
+    // "2026-12-08T07:42" -> "07:42"
+    return iso ? iso.slice(11, 16) : '—';
+  }
+
+  function setText(el, text) {
+    if (el) el.textContent = text;
+  }
+
+  function loadWeather() {
+    fetch(API_URL)
+      .then(function (res) {
+        if (!res.ok) throw new Error('weather request failed: ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || !data.current) return;
+        var cur = data.current;
+
+        setText(elTemp, Math.round(cur.temperature_2m) + '°C');
+        setText(elCond, WX_TEXT[cur.weather_code] || '—');
+        setText(elMeta, 'LASALLE, ON · UPDATED ' + hhmm(cur.time));
+        setText(elWind, Math.round(cur.wind_speed_10m) + ' KM/H ' + compass(cur.wind_direction_10m));
+        setText(elHumidity, Math.round(cur.relative_humidity_2m) + '%');
+        setText(elPressure, Math.round(cur.surface_pressure_msl) + ' HPA');
+
+        if (data.daily && data.daily.sunrise && data.daily.sunset) {
+          setText(elSun, '↑ ' + hhmm(data.daily.sunrise[0]) + ' · ↓ ' + hhmm(data.daily.sunset[0]));
+        }
+
+        if (elHours && data.hourly && data.hourly.time) {
+          var start = data.hourly.time.indexOf(cur.time.slice(0, 13) + ':00');
+          if (start < 0) start = 0;
+          var chips = [];
+          for (var i = start; i < Math.min(start + 8, data.hourly.time.length); i++) {
+            chips.push(hhmm(data.hourly.time[i]) + ' ' + Math.round(data.hourly.temperature_2m[i]) + '°');
+          }
+          elHours.textContent = chips.join('   ');
+        }
+      })
+      .catch(function () {
+        setText(elCond, 'OFFLINE');
+      });
+  }
+
+  function start() {
+    loadWeather();
+    setInterval(loadWeather, 15 * 60 * 1000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
+})();
