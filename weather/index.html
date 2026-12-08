@@ -39,6 +39,7 @@
     .controls button{ flex:1 1 42%; font-size:10px; }
     .panel{ padding:14px; }
     .overlay{ left:14px; top:12px; }
+    .overlay .meta{ font-size:11px; max-width:92%; }
     .hour,.day{ min-width:78px; }
   }
   .panel{ background:rgba(20,28,58,.85); border:2px solid #26314f; border-radius:16px; padding:18px; }
@@ -68,6 +69,15 @@
   .stage.pseudo-fs .fs-exit, .stage:fullscreen .fs-exit{ display:block; position:absolute; right:16px; top:14px; z-index:5; }
   .fs-note{ display:none; position:absolute; right:22px; bottom:18px; font-size:13px; color:#ffffffcc; text-shadow:1px 1px 0 #000; }
   .stage:fullscreen .overlay{ left:32px; top:30px; }
+
+  /* phones: put the readout in its own strip under the art so it never covers the scene */
+  @media(max-width:520px){
+    .overlay{ position:static; left:auto; top:auto; padding:12px 16px 14px; background:linear-gradient(#0d1430,#0b1026); border-top:2px solid #26314f; pointer-events:auto; text-shadow:none; }
+    .overlay .big{ font-size:34px; }
+    .overlay .cond{ margin-top:8px; }
+    .overlay .meta{ font-size:12px; max-width:none; color:#b9cbec; }
+  }
+  .stage:fullscreen .overlay, .stage.pseudo-fs .overlay{ position:absolute; left:20px; top:16px; padding:0; background:none; border:none; text-shadow:2px 2px 0 #000; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -79,7 +89,7 @@
   </header>
 
   <div class="stage" id="stage">
-    <canvas id="sky" width="320" height="180"></canvas>
+    <canvas id="sky" width="320" height="180" role="img" aria-label="Pixel art weather scene"></canvas>
     <div class="overlay">
       <div class="big" id="bigTemp">&ndash;&deg;</div>
       <div class="cond" id="condText">Loading&hellip;</div>
@@ -119,12 +129,14 @@
 
 </div>
 <script>
-const LAT = 42.25, LON = -83.083;
+const LAT = 42.3149, LON = -83.0364;   /* Windsor, Ontario */
 const API = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}`
-  + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,precipitation,is_day`
+  + `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,precipitation,is_day,snow_depth,snowfall,cloud_cover,visibility`
   + `&hourly=temperature_2m,weather_code,precipitation_probability,is_day`
-  + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max`
+  + `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset`
   + `&timezone=America%2FToronto&forecast_days=7`;
+/* fallback when the model has no snow_depth: last 3 days of snowfall */
+const API_SNOW = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&hourly=snowfall,temperature_2m&past_days=3&forecast_days=1&timezone=America%2FToronto`;
 
 /* WMO code -> label + scene + intensity (0 calm .. 3 wild). Day/night variants handled by is_day. */
 function sceneFor(code, isDay){
@@ -184,103 +196,573 @@ function drawIcon(cv, code, isDay){
 }
 </script>
 <script>
-/* ---------- the living pixel sky ---------- */
+const HZ = 97;                 /* waterline at the far shore (sun/moon arcs rise from here) */
+const RAIN_Y0 = 118;           /* rain/snow stops falling somewhere between here and the bottom */
+
+/* ====================================================================
+   SHARED CORE: pixel-art weather scene engine, driven by the real
+   date/time (America/Toronto) and the live Open-Meteo conditions.
+   ==================================================================== */
+const TZ = 'America/Toronto';
 const cv = document.getElementById('sky'), ctx = cv.getContext('2d');
 const W = 320, H = 180;
-let scene = { scene:'clear', intensity:0 }, isDayNow = 0, windKmh = 0;
-let clouds = [], rain = [], snow = [], stars = [], flashAt = 0, nextFlash = 0;
-function seedSky(){
-  clouds = []; for (let i=0;i<6;i++) clouds.push({ x: Math.random()*W, y: 8+Math.random()*42, s: 0.7+Math.random()*0.9, v: 0.08+Math.random()*0.15 });
-  rain = []; snow = []; stars = [];
-  for (let i=0;i<70;i++) stars.push({ x: Math.random()*W, y: Math.random()*70, p: Math.random()*6.28 });
+const mk = (w,h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+const FGS = mk(W,H), fgs = FGS.getContext('2d');   /* static foreground (houses, ground, snow) */
+const FGD = mk(W,H), fgd = FGD.getContext('2d');   /* per-frame foreground: static + tree + tint */
+const FARS = mk(W,H), fars = FARS.getContext('2d'); /* static far layer: skyline, bank, river, bridge */
+const FARD = mk(W,H), fard = FARD.getContext('2d'); /* per-frame far layer: + haze + tint */
+
+/* ---------- small helpers ---------- */
+const clamp = (v,a=0,b=1) => Math.max(a, Math.min(b, v));
+const smooth = (a,b,x) => { const t = clamp((x-a)/(b-a)); return t*t*(3-2*t); };
+const lerp = (a,b,t) => a + (b-a)*t;
+const _pc = {};
+function rgb(h){ return _pc[h] || (_pc[h] = [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)]); }
+function mixc(a,b,t){ t = clamp(t); const A = rgb(a), B = rgb(b); return '#' + [0,1,2].map(i => Math.round(A[i]+(B[i]-A[i])*t).toString(16).padStart(2,'0')).join(''); }
+const mixA = (A,B,t) => A.map((c,i) => mixc(c, B[i], t));
+function hash(x,y,s=0){ let h = (x*374761393 + y*668265263 + s*982451653) | 0; h = Math.imul(h ^ (h>>>13), 1274126177); return ((h ^ (h>>>16)) >>> 0) / 4294967296; }
+function rng(seed){ let a = seed|0; return () => { a = (a + 0x6D2B79F5)|0; let t = Math.imul(a ^ (a>>>15), 1|a); t = (t + Math.imul(t ^ (t>>>7), 61|t)) ^ t; return ((t ^ (t>>>14)) >>> 0) / 4294967296; }; }
+const R = (c,x,y,w,h,col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+function line(c,x1,y1,x2,y2,col){
+  x1 = Math.round(x1); y1 = Math.round(y1); x2 = Math.round(x2); y2 = Math.round(y2);
+  const dx = Math.abs(x2-x1), dy = -Math.abs(y2-y1), sx = x1<x2?1:-1, sy = y1<y2?1:-1; let err = dx+dy;
+  c.fillStyle = col;
+  for(;;){ c.fillRect(x1,y1,1,1); if (x1===x2 && y1===y2) break; const e2 = 2*err; if (e2>=dy){ err+=dy; x1+=sx; } if (e2<=dx){ err+=dx; y1+=sy; } }
 }
-seedSky();
-function skyPalette(){
-  const s = scene.scene, night = !isDayNow;
-  if (night) return s==='clear'||s==='mainly' ? ['#050816','#0d1b3d','#1b2a4a'] : s==='thunder'||s==='thunderhail' ? ['#04060f','#0a1226','#141a30'] : ['#070b1c','#101a33','#1c2745'];
-  if (s==='clear') return ['#4aa8ff','#7ec8ff','#cfeaff'];
-  if (s==='mainly') return ['#5db2ff','#8fd0ff','#dff2ff'];
-  if (s==='partly') return ['#6fb6f2','#a5d3f7','#e2f1fd'];
-  if (s==='overcast'||s==='fog') return ['#7d92ab','#a7b6c8','#d3dbe4'];
-  if (s==='thunder'||s==='thunderhail') return ['#3d465c','#5b657d','#8b93a8'];
-  return ['#6f9fd0','#a8c8e4','#ddeaf5'];
+
+/* ---------- debug / preview overrides:  ?season=winter&cond=snow&time=night ----------
+   season: winter | spring | summer | fall | drop(leaf-drop, early Nov)     date: YYYY-MM-DD
+   cond:   clear mainly partly overcast fog drizzle rain heavyrain showers freezing snow heavysnow thunder
+   time:   day | dawn | dusk | night | HH or HH:MM (24h, Toronto)     wind: km/h     temp: °C     snowdepth: cm
+   With none of these the page is 100% live. */
+const QP = new URLSearchParams(location.search);
+const DBG = { season:QP.get('season'), cond:QP.get('cond'), time:QP.get('time'), date:QP.get('date'), wind:QP.get('wind'), temp:QP.get('temp'), snowdepth:QP.get('snowdepth') };
+const DBG_ON = Object.values(DBG).some(v => v !== null);
+const SEASON_DATE = { winter:'01-15', spring:'05-05', summer:'07-15', fall:'10-18', autumn:'10-18', drop:'11-07', leafdrop:'11-07', bare:'12-08' };
+const COND_CODE = { clear:0, mainly:1, partly:2, overcast:3, fog:45, drizzle:53, rain:63, heavyrain:65, showers:81, freezing:66, snow:73, heavysnow:75, snowshowers:85, thunder:95, hail:96 };
+
+/* ---------- live weather state, filled by render() ---------- */
+const WX = { code:0, temp:0, wind:0, dir:0, precip:0, snowDepthM:null, snowfallCm:0, vis:null, cloud:null, sunrise:null, sunset:null, sunDate:null, loaded:false };
+
+/* ---------- time + sun + moon ---------- */
+const fmtParts = new Intl.DateTimeFormat('en-CA', { timeZone:TZ, hourCycle:'h23', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' });
+function torontoNow(){
+  const o = {}; fmtParts.formatToParts(new Date()).forEach(p => o[p.type] = +p.value);
+  return { y:o.year, m:o.month, d:o.day, min:o.hour*60 + o.minute + o.second/60 };
 }
-function drawCloud(x, y, s, dark){
-  ctx.fillStyle = dark ? '#4a5266' : '#ffffff';
-  ctx.fillRect(x, y+6*s, 34*s, 10*s); ctx.fillRect(x+5*s, y, 24*s, 8*s); ctx.fillRect(x+9*s, y-4*s, 14*s, 6*s);
-  ctx.fillStyle = dark ? '#3a4152' : '#dbe7f5';
-  ctx.fillRect(x, y+13*s, 34*s, 3*s);
+function tzOffsetMin(y,m,d){
+  const dt = new Date(Date.UTC(y,m-1,d,12)); const o = {};
+  fmtParts.formatToParts(dt).forEach(p => o[p.type] = +p.value);
+  return (Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute,o.second) - dt.getTime())/60000;
 }
-function drawGround(night){
-  ctx.fillStyle = night ? '#0d2818' : '#2e7d43'; ctx.fillRect(0, 148, W, 32);
-  ctx.fillStyle = night ? '#123521' : '#3a944e';
-  for (let x=0; x<W; x+=16) ctx.fillRect(x, 148 + ((x*7)%5), 16, 4);
-  /* pine trees */
-  for (const tx of [22, 78, 250, 296]){
-    ctx.fillStyle = '#1d5c33'; ctx.fillRect(tx, 128, 10, 8); ctx.fillRect(tx+2, 122, 6, 8); ctx.fillRect(tx+4, 117, 2, 6);
-    ctx.fillStyle = '#5b3a1e'; ctx.fillRect(tx+4, 136, 2, 12);
+/* NOAA sunrise equation — only used as fallback / for ?date= previews. Live mode uses Open-Meteo's sunrise & sunset. */
+function sunTimesFormula(y,m,d){
+  const rad = Math.PI/180, jd = Date.UTC(y,m-1,d,12)/86400000 + 2440587.5;
+  const n = Math.ceil(jd - 2451545.0 + 0.0008);
+  const J = n - LON/360;   /* west longitudes are negative */
+  const M = (357.5291 + 0.98560028*J) % 360, Cc = 1.9148*Math.sin(M*rad) + 0.02*Math.sin(2*M*rad) + 0.0003*Math.sin(3*M*rad);
+  const lam = (M + Cc + 180 + 102.9372) % 360;
+  const Jt = 2451545 + J + 0.0053*Math.sin(M*rad) - 0.0069*Math.sin(2*lam*rad);
+  const dec = Math.asin(Math.sin(lam*rad)*Math.sin(23.4397*rad));
+  const w0 = Math.acos((Math.sin(-0.833*rad) - Math.sin(LAT*rad)*Math.sin(dec)) / (Math.cos(LAT*rad)*Math.cos(dec)))/rad;
+  const off = tzOffsetMin(y,m,d);
+  const toMin = jdv => { const ms = (jdv - 2440587.5)*86400000; const u = (ms/60000) % 1440; return ((u + off) % 1440 + 1440) % 1440; };
+  return { sr: toMin(Jt - w0/360), ss: toMin(Jt + w0/360), dec: dec/rad };
+}
+function moonInfo(y,m,d,nowMin){
+  const jd = Date.UTC(y,m-1,d,Math.floor(nowMin/60),Math.floor(nowMin%60))/86400000 + 2440587.5;
+  const SYN = 29.530588853, age = (((jd - 2451550.1) % SYN) + SYN) % SYN;
+  return { age, phase: age/SYN*2*Math.PI, illum:(1 - Math.cos(age/SYN*2*Math.PI))/2 };
+}
+const hhmm = mins => { mins = ((mins%1440)+1440)%1440; let h = Math.floor(mins/60), mm = Math.floor(mins%60); const ap = h>=12?'PM':'AM'; h = h%12||12; return h+':'+String(mm).padStart(2,'0')+' '+ap; };
+
+/* ---------- seasons: tree, lawn ---------- */
+const doyOf = (y,m,d) => Math.round((Date.UTC(y,m-1,d) - Date.UTC(y,0,0))/86400000);
+const LEAF_SUMMER = ['#2f8a3a','#45ab4b','#246b30'], LEAF_SPRING = ['#a9dc5c','#c3e676','#8fcb48'], LEAF_FALL = ['#d2582a','#ee8a32','#a93a1c'];
+function treeState(doy){
+  const st = { label:'bare', density:0, size:6, colors:LEAF_SUMMER, buds:0, ground:0, falling:false };
+  if (doy < 105) st.label = 'bare';
+  else if (doy < 120){ st.label = 'budding'; st.buds = (doy-105)/15; st.colors = LEAF_SPRING; }
+  else if (doy < 135){ const t = (doy-120)/15; st.label = 'spring leaves'; st.density = .15+.75*t; st.size = 2+2*t; st.colors = LEAF_SPRING; st.buds = 1; }
+  else if (doy < 152){ const t = (doy-135)/17; st.label = 'summer'; st.density = .9+.1*t; st.size = 4+2*t; st.colors = mixA(LEAF_SPRING, LEAF_SUMMER, t); }
+  else if (doy < 270){ st.label = 'summer'; st.density = 1; }
+  else if (doy < 285){ const t = (doy-270)/15; st.label = 'turning'; st.density = 1; st.colors = mixA(LEAF_SUMMER, LEAF_FALL, t); }
+  else if (doy < 300){ st.label = 'fall colour'; st.density = 1; st.colors = LEAF_FALL; }
+  else if (doy < 319){ st.label = 'leaf drop'; st.density = 1 - (doy-300)/19; st.colors = LEAF_FALL; st.falling = true; }
+  /* leaves on the ground */
+  st.ground = doy < 292 ? 0 : doy < 310 ? (doy-292)/18 : doy < 322 ? 1 - .3*(doy-310)/12 : doy < 332 ? .7*(1-(doy-322)/10) : 0;
+  if (doy >= 285 && doy < 292) st.ground = (doy-285)/7*0.1;
+  return st;
+}
+const LAWN_ANCH = [[0,'#7d7656'],[80,'#7f8a58'],[130,'#5aa84a'],[165,'#3f9448'],[250,'#4a9a46'],[285,'#788f48'],[320,'#7a7456'],[366,'#7d7656']];
+function lawnColor(doy){
+  for (let i=1;i<LAWN_ANCH.length;i++) if (doy <= LAWN_ANCH[i][0]) return mixc(LAWN_ANCH[i-1][1], LAWN_ANCH[i][1], (doy-LAWN_ANCH[i-1][0])/(LAWN_ANCH[i][0]-LAWN_ANCH[i-1][0]));
+  return LAWN_ANCH[0][1];
+}
+
+/* ---------- derive everything the scene needs from (live clock + live weather + overrides) ---------- */
+const CLOUDINESS = { clear:0, mainly:.15, partly:.45, overcast:1, fog:1, drizzle:.9, rain:.95, showers:.8, freezing:.95, snow:.95, snowshowers:.8, thunder:1, thunderhail:1 };
+const SCENE_HAZE = { clear:0, mainly:.02, partly:.05, overcast:.14, fog:.62, drizzle:.22, rain:.26, showers:.2, freezing:.26, snow:.34, snowshowers:.26, thunder:.24, thunderhail:.26 };
+let ENV = null;
+function computeEnv(){
+  const now = torontoNow();
+  let y = now.y, m = now.m, d = now.d, usingDate = false;
+  if (DBG.season && SEASON_DATE[DBG.season.toLowerCase()]){ const [mm,dd] = SEASON_DATE[DBG.season.toLowerCase()].split('-'); m = +mm; d = +dd; usingDate = true; }
+  if (DBG.date && /^\d{4}-\d{2}-\d{2}$/.test(DBG.date)){ y = +DBG.date.slice(0,4); m = +DBG.date.slice(5,7); d = +DBG.date.slice(8,10); usingDate = true; }
+  const doy = doyOf(y,m,d);
+  const todayStr = `${now.y}-${String(now.m).padStart(2,'0')}-${String(now.d).padStart(2,'0')}`;
+  let sr, ss, dec;
+  const F = sunTimesFormula(y,m,d); dec = F.dec; sr = F.sr; ss = F.ss;
+  let sunSrc = 'formula';
+  if (!usingDate && WX.sunrise && WX.sunDate === todayStr){ sr = WX.sunrise; ss = WX.sunset; sunSrc = 'open-meteo'; }
+  let nowMin = now.min;
+  if (DBG.time){
+    const t = DBG.time.toLowerCase(), noon = (sr+ss)/2, nightLen = 1440 - (ss-sr);
+    if (t === 'day' || t === 'noon') nowMin = noon;
+    else if (t === 'morning') nowMin = sr + 90;
+    else if (t === 'afternoon') nowMin = ss - 120;
+    else if (t === 'dawn' || t === 'sunrise') nowMin = sr + 2;
+    else if (t === 'dusk' || t === 'sunset') nowMin = ss + 8;
+    else if (t === 'night' || t === 'midnight') nowMin = (ss + nightLen/2) % 1440;
+    else if (/^\d{1,2}(:\d{2})?$/.test(t)){ const [hh,mm] = t.split(':'); nowMin = (+hh)*60 + (+(mm||0)); }
   }
-  /* houses, windows glow at night */
-  for (const hx of [120, 196]){
-    ctx.fillStyle = '#8a6a48'; ctx.fillRect(hx, 132, 26, 16);
-    ctx.fillStyle = '#5b3a28'; ctx.fillRect(hx-2, 128, 30, 6);
-    ctx.fillStyle = night ? '#ffd23f' : '#3a2a1a'; ctx.fillRect(hx+5, 138, 5, 5); ctx.fillRect(hx+16, 138, 5, 5);
-  }
+  /* light: day factor D (0 night .. 1 full day), twilight glow T */
+  const dEve = 1 - smooth(ss-25, ss+50, nowMin), dMor = smooth(sr-50, sr+25, nowMin);
+  const D = nowMin < (sr+ss)/2 ? dMor : dEve;
+  const T = Math.max(Math.exp(-Math.pow((nowMin-(ss+6))/30,2)), Math.exp(-Math.pow((nowMin-(sr-6))/30,2)));
+  const N = 1 - D;
+  /* sun arc */
+  const noonAlt = 90 - LAT + dec, peak = clamp(noonAlt,8,75)/71*80;
+  const f = (nowMin - sr)/(ss - sr);
+  const sunX = 24 + f*272, sunY = HZ - Math.sin(Math.PI*clamp(f,-.12,1.12))*peak + (f<0||f>1?4:0);
+  /* moon (real phase; position from the lunar transit time) */
+  const moon = moonInfo(y,m,d,nowMin);
+  const transit = ((sr+ss)/2 + moon.age*50.47) % 1440;
+  const mdt = ((nowMin - transit + 720) % 1440 + 1440) % 1440 - 720;
+  const moonUp = Math.abs(mdt) < 370;
+  const moonX = 160 + (mdt/370)*150, moonY = HZ - 14 - 44*Math.cos(clamp(mdt/370,-1,1)*Math.PI/2);
+  /* weather (live, with overrides) */
+  let code = WX.code, temp = WX.temp, wind = WX.wind;
+  if (DBG.cond && COND_CODE[DBG.cond.toLowerCase()] !== undefined) code = COND_CODE[DBG.cond.toLowerCase()];
+  if (DBG.temp !== null && !isNaN(+DBG.temp)) temp = +DBG.temp;
+  if (DBG.wind !== null && !isNaN(+DBG.wind)) wind = +DBG.wind;
+  const sc = sceneFor(code, D > .5 ? 1 : 0);
+  const kind = sc.scene;
+  const snowing = kind === 'snow' || kind === 'snowshowers';
+  const raining = ['rain','showers','drizzle','freezing','thunder','thunderhail'].includes(kind);
+  const winterish = doy < 105 || doy > 319;
+  /* snow on the ground: Open-Meteo snow_depth (m); estimated from 3-day snowfall when the model has none */
+  let depthM = WX.snowDepthM == null ? 0 : WX.snowDepthM;
+  if (usingDate && !winterish) depthM = 0;
+  if (DBG.snowdepth !== null && !isNaN(+DBG.snowdepth)) depthM = +DBG.snowdepth/100;
+  else if (DBG.cond && snowing && winterish && depthM < .06) depthM = .07;
+  let snowCover = clamp(depthM*100/5);
+  if (snowing && temp < 1.5) snowCover = Math.max(snowCover, .1 + .08*sc.intensity);
+  const wet = (raining || (WX.precip > 0 && temp > 0 && !snowing)) && snowCover < .6;
+  /* haze for the distant bridge */
+  const vis = WX.vis == null ? 20000 : WX.vis;
+  const visHaze = vis < 10000 ? clamp((1 - vis/10000)*.7) : 0;
+  const haze = clamp(.2 + SCENE_HAZE[kind] + visHaze - 0.0, .15, .93);
+  const tree = treeState(doy);
+  return { y,m,d,doy, nowMin, sr, ss, sunSrc, D, T, N, sunX, sunY, peak, moon, moonUp, moonX, moonY, mdt,
+           code, temp, wind, kind, intensity: sc.intensity, snowing, raining, depthM, snowCover, wet,
+           haze, cloudiness: CLOUDINESS[kind] ?? .8, tree, lawn: lawnColor(doy), winterish,
+           lights: clamp((N-.12)/.5), live: !DBG_ON };
 }
-function drawCelestial(t){
-  if (isDayNow){
-    const cx = 262, cy = 26;
-    ctx.fillStyle = '#ffd23f'; ctx.fillRect(cx-7, cy-7, 14, 14);
-    ctx.fillStyle = '#ffdf6b';
-    const r = (t/900) % (Math.PI*2);
-    for (let i=0;i<8;i++){ const a = r + i*Math.PI/4; ctx.fillRect(cx + Math.cos(a)*14 - 2, cy + Math.sin(a)*14 - 2, 4, 4); }
-  } else {
-    ctx.fillStyle = '#e8ecff'; ctx.fillRect(252, 14, 16, 20); ctx.fillRect(248, 18, 6, 12);
-    ctx.fillStyle = '#0d1b3d'; ctx.fillRect(244, 12, 10, 12);
-    for (const s of stars){ const tw = 0.5 + 0.5*Math.sin(t/500 + s.p); ctx.fillStyle = `rgba(255,255,255,${0.35+0.65*tw})`; ctx.fillRect(s.x, s.y, 2, 2); }
+
+/* ====================== the tree (young, in the rock bed) ====================== */
+function genTree(seed){
+  const r = rng(seed), segs = [], leaves = [];
+  function branch(par, ang, len, depth, w){
+    const vx = Math.sin(ang)*len, vy = -Math.cos(ang)*len;
+    const idx = segs.length; segs.push({ par, vx, vy, depth, w, ph: r()*6.28 });
+    if (depth < 4){
+      const n = depth === 0 ? 3 : 2;
+      for (let i=0;i<n;i++){
+        const spread = depth === 0 ? [-.8,.05,.8][i] : [-.6,.6][i];
+        branch(idx, ang*.45 + spread + (r()-.5)*.5, len*(depth===0?.82:.74), depth+1, 1);
+      }
+      if (depth >= 2) leaves.push({ node: idx, sz:.8, o: r(), k: Math.floor(r()*3) });
+    } else leaves.push({ node: idx, sz:1, o: r(), k: Math.floor(r()*3) });
   }
+  branch(-1, 0, 13, 0, 2);
+  return { segs, leaves };
 }
-function frame(t){
-  const pal = skyPalette();
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, pal[0]); g.addColorStop(0.55, pal[1]); g.addColorStop(1, pal[2]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  drawCelestial(t);
-  /* clouds */
-  const cover = scene.scene==='clear' ? 1 : scene.scene==='mainly' ? 2 : scene.scene==='partly' ? 3 : 5;
-  const dark = ['overcast','rain','showers','thunder','thunderhail','snow','snowshowers'].includes(scene.scene);
-  for (let i=0;i<cover;i++){ const c = clouds[i]; c.x += c.v * (1 + windKmh/30); if (c.x > W+40) c.x = -40; drawCloud(c.x, c.y, c.s, dark); }
-  /* fog bands */
-  if (scene.scene === 'fog'){
-    for (let i=0;i<4;i++){ ctx.fillStyle = `rgba(230,238,248,${0.25 + 0.1*Math.sin(t/1200 + i)})`;
-      ctx.fillRect((t/60 + i*90) % (W+80) - 40, 60 + i*22, 90, 10); }
+const TREE = genTree(7), BACKTREES = [genTree(11), genTree(23), genTree(5), genTree(41), genTree(3)];
+
+/* draw a tree instance. sway = {amp, t}. mute = colour to blend toward (distance haze) */
+function drawTree(c, T, ox, oy, scale, st, sway, snowCov, mute, fallTint){
+  const P = [];
+  for (let i=0;i<T.segs.length;i++){
+    const s = T.segs[i], p = s.par >= 0 ? P[s.par] : { ex:0, ey:0 };
+    const dx = sway.amp ? sway.amp*(.08+.2*s.depth)*Math.sin(sway.t*.0021 + s.ph + s.depth*.5) : 0;
+    P[i] = { sx:p.ex, sy:p.ey, ex:p.ex + s.vx + dx, ey:p.ey + s.vy };
   }
-  /* rain / drizzle / freezing */
-  if (['rain','showers','drizzle','freezing'].includes(scene.scene)){
-    const n = [0, 40, 90, 150][scene.intensity] || 40, slant = windKmh/12;
-    while (rain.length < n) rain.push({ x: Math.random()*W, y: Math.random()*H, l: 4+Math.random()*5 });
-    ctx.fillStyle = scene.scene==='freezing' ? '#a5f3fc' : '#4da3ff';
-    for (const d of rain){ d.y += 3 + scene.intensity; d.x += slant*0.3; if (d.y > 148){ d.y = -8; d.x = Math.random()*W; } ctx.fillRect(d.x, d.y, 1, d.l); }
-  } else rain = [];
-  /* snow */
-  if (['snow','snowshowers'].includes(scene.scene)){
-    const n = [0, 50, 110, 170][scene.intensity] || 50;
-    while (snow.length < n) snow.push({ x: Math.random()*W, y: Math.random()*H, p: Math.random()*6.28, s: 1+Math.floor(Math.random()*2) });
-    ctx.fillStyle = '#ffffff';
-    for (const f of snow){ f.y += 0.7 + scene.intensity*0.3; f.p += 0.02; f.x += Math.sin(f.p)*0.4 + windKmh/60; if (f.y > 148){ f.y = -4; f.x = Math.random()*W; } ctx.fillRect(f.x, f.y, f.s, f.s); }
-  } else snow = [];
-  /* thunder */
-  if (scene.scene === 'thunder' || scene.scene === 'thunderhail'){
-    if (t > nextFlash){ flashAt = t; nextFlash = t + 3000 + Math.random()*6000; }
-    if (t - flashAt < 180){ ctx.fillStyle = 'rgba(255,255,220,0.55)'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = '#ffe45e'; let bx = 150, by = 20;
-      for (let i=0;i<6;i++){ const nx = bx + (Math.random()*14-7), ny = by + 14; ctx.fillRect(bx, by, 3, 14); bx = nx; by = ny; } }
-    if (scene.scene === 'thunderhail'){
-      ctx.fillStyle = '#ffffff';
-      for (let i=0;i<24;i++){ const hx = (i*37 + Math.floor(t/14)) % W, hy = (i*53 + Math.floor(t/9)) % 148; ctx.fillRect(hx, hy, 2, 2); }
+  const px = v => ox + v*scale, py = v => oy + v*scale;
+  const bark = d => mute ? mixc(d<2?'#4b392b':'#5a4535', mute.col, mute.t) : (d<2?'#4b392b':'#5d4838');
+  /* branches */
+  for (let i=0;i<T.segs.length;i++){
+    const s = T.segs[i], p = P[i], col = bark(s.depth);
+    line(c, px(p.sx), py(p.sy), px(p.ex), py(p.ey), col);
+    if (s.w > 1) line(c, px(p.sx)+1, py(p.sy), px(p.ex)+1, py(p.ey), col);
+    if (snowCov > .25 && s.depth >= 1 && Math.abs(s.vx) > Math.abs(s.vy)*.35){
+      const x1 = px(p.sx), y1 = py(p.sy), x2 = px(p.ex), y2 = py(p.ey), n = Math.max(1, Math.round(Math.abs(x2-x1)));
+      for (let k=0;k<=n;k++) if (hash(i,k,3) < snowCov){ c.fillStyle = '#f4f8fc'; c.fillRect(Math.round(lerp(x1,x2,k/n)), Math.round(lerp(y1,y2,k/n))-1, 1, 1); }
     }
   }
-  drawGround(!isDayNow);
+  if (snowCov > .4) for (const L of T.leaves){ const p = P[L.node]; if (L.o < snowCov){ R(c, px(p.ex), py(p.ey)-1, 1, 1, '#f7fafd'); } }
+  /* leaves / buds */
+  if (st.density > 0){
+    for (const L of T.leaves){
+      if (L.o >= st.density) continue;
+      const p = P[L.node]; const sz = Math.max(1, Math.round(st.size*L.sz*scale));
+      let col = st.colors[L.k]; if (mute) col = mixc(col, mute.col, mute.t);
+      const x = px(p.ex) - sz/2, y = py(p.ey) - sz/2;
+      R(c, x, y, sz, Math.max(1,sz-1), col);
+      if (sz >= 4){ R(c, x+1, y, sz-2, 1, mixc(col,'#ffffff',.22)); R(c, x+1, y+sz-1, sz-2, 1, mixc(col,'#000000',.25)); }
+    }
+  } else if (st.buds > 0){
+    for (const L of T.leaves) if (L.o < st.buds*.9){ const p = P[L.node]; R(c, px(p.ex), py(p.ey), 1, 1, mute ? mixc('#c8d98c',mute.col,mute.t) : '#c8d98c'); }
+  }
+  return P;
+}
+
+function snowPatch(c, x, y, w, h, cov, seed, skip){
+  if (cov <= 0.02) return;
+  for (let yy=y; yy<y+h; yy++) for (let xx=x; xx<x+w; xx++){
+    if (xx<0||xx>=W) continue;
+    if (skip && skip(xx,yy)) continue;
+    if (hash(xx,yy,seed) < cov*1.08){ c.fillStyle = hash(xx>>1,yy,seed+9) < .22 ? '#cddae9' : '#f3f7fb'; c.fillRect(xx,yy,1,1); }
+  }
+}
+
+/* ====================== sky + sun + moon + clouds ====================== */
+let clouds = [], rain = [], snow = [], stars = [], flashAt = 0, nextFlash = 0, fall = [];
+function seedSky(){
+  clouds = []; for (let i=0;i<10;i++) clouds.push({ x: Math.random()*W, y: 6+Math.random()*44, s: 0.7+Math.random()*0.9, v: 0.08+Math.random()*0.15 });
+  rain = []; snow = []; stars = [];
+  for (let i=0;i<80;i++) stars.push({ x: Math.random()*W, y: Math.random()*80, p: Math.random()*6.28, b: Math.random() });
+  for (let i=0;i<9;i++) fall.push({ p: Math.random(), x0: (Math.random()-.5)*26, k: Math.floor(Math.random()*3) });
+}
+seedSky();
+function skyPalette(env){
+  const s = env.kind;
+  let day, night;
+  if (s==='clear') day = ['#4aa8ff','#7ec8ff','#cfeaff'];
+  else if (s==='mainly') day = ['#5db2ff','#8fd0ff','#dff2ff'];
+  else if (s==='partly') day = ['#6fb6f2','#a5d3f7','#e2f1fd'];
+  else if (s==='overcast'||s==='fog') day = ['#7d92ab','#a7b6c8','#d3dbe4'];
+  else if (s==='thunder'||s==='thunderhail') day = ['#3d465c','#5b657d','#8b93a8'];
+  else day = ['#6f9fd0','#a8c8e4','#ddeaf5'];
+  night = (s==='clear'||s==='mainly') ? ['#050816','#0d1b3d','#1b2a4a'] : (s==='thunder'||s==='thunderhail') ? ['#04060f','#0a1226','#141a30'] : ['#070b1c','#101a33','#1c2745'];
+  let pal = mixA(night, day, env.D);
+  const cl = env.cloudiness;
+  const tw = cl > .6 ? ['#3b4468','#8d7a8c','#d9a58a'] : ['#2a3a78','#c2607f','#ffb070'];
+  return mixA(pal, tw, env.T*(1 - .5*cl));
+}
+function drawCloud(x, y, s, col, shade){
+  ctx.fillStyle = col;
+  ctx.fillRect(x, y+6*s, 34*s, 10*s); ctx.fillRect(x+5*s, y, 24*s, 8*s); ctx.fillRect(x+9*s, y-4*s, 14*s, 6*s);
+  ctx.fillStyle = shade; ctx.fillRect(x, y+13*s, 34*s, 3*s);
+}
+function drawSun(env, t){
+  const alpha = 1 - env.cloudiness*.8;
+  if (env.D < .02 || env.cloudiness >= .9) return;
+  const low = 1 - clamp((HZ - env.sunY)/40);
+  const col = mixc('#ffd23f','#ff9a3a', low), ray = mixc('#ffdf6b','#ffb067', low);
+  ctx.globalAlpha = alpha*clamp(env.D*1.4);
+  if (env.cloudiness < .5){ ctx.globalAlpha = 1; for (const r of [20,16,12]) disc(env.sunX, env.sunY, r, '255,'+(low>.4?'190,110':'230,140'), .07*alpha*clamp(env.D*1.4)); ctx.globalAlpha = alpha*clamp(env.D*1.4); }
+  ctx.fillStyle = col; ctx.fillRect(Math.round(env.sunX-6), Math.round(env.sunY-6), 12, 12);
+  ctx.fillStyle = ray;
+  const r = (t/900) % (Math.PI*2);
+  for (let i=0;i<8;i++){ const a = r + i*Math.PI/4; ctx.fillRect(Math.round(env.sunX + Math.cos(a)*12 - 2), Math.round(env.sunY + Math.sin(a)*12 - 2), 4, 4); }
+  ctx.globalAlpha = 1;
+}
+function drawMoon(env){
+  if (!env.moonUp || env.moon.illum < .02) return;
+  const a = (env.N > .5 ? 1 : env.N*1.2)*(1 - env.cloudiness*.85)*(env.D>.5 ? .55 : 1);
+  if (a <= .02) return;
+  const mx = Math.round(env.moonX), my = Math.round(env.moonY), r = 7, ph = env.moon.phase, waxing = ph < Math.PI, cs = Math.cos(ph);
+  ctx.globalAlpha = a;
+  for (let dy=-r; dy<=r; dy++){
+    const w = Math.floor(Math.sqrt(r*r - dy*dy + .5));
+    for (let dx=-w; dx<=w; dx++){
+      const lit = waxing ? dx > w*cs - .0 : dx < -w*cs;
+      ctx.fillStyle = lit ? ((dx+dy)%5===0 && hash(dx,dy,2)<.5 ? '#cfd6ec' : '#eef1ff') : '#1b2644';
+      ctx.fillRect(mx+dx, my+dy, 1, 1);
+    }
+  }
+  ctx.globalAlpha = 1; for (const rr of [16,12]) disc(mx, my, rr, '200,210,255', .05*a);
+}
+
+function tintVals(env){
+  /* returns [r,g,b,a] to wash over the scene: night blue, twilight amber, overcast grey */
+  const N = env.N, T = env.T, cl = env.cloudiness;
+  let col = [10,18,52], a = N*.6;
+  if (T > .05){ const k = T/(T+N*.6+.001)*.6; col = [lerp(col[0],255,k), lerp(col[1],150,k), lerp(col[2],80,k)]; a = Math.max(a, T*.2); }
+  if (cl > .5 && env.D > .3){ const g = (cl-.5)*.2*env.D; col = [lerp(col[0],120,g/(a+g+.001)), lerp(col[1],130,g/(a+g+.001)), lerp(col[2],145,g/(a+g+.001))]; a += g; }
+  return { col, a: clamp(a,0,.75) };
+}
+function tintFor(env){ const v = tintVals(env); return `rgba(${Math.round(v.col[0])},${Math.round(v.col[1])},${Math.round(v.col[2])},${v.a.toFixed(3)})`; }
+function tintHex(hex, env){ const v = tintVals(env); const h = '#' + v.col.map(x => Math.round(x).toString(16).padStart(2,'0')).join(''); return mixc(hex, h, v.a); }
+
+function disc(cx, cy, r, col, a){
+  ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`;
+  for (let dy=-r; dy<=r; dy++){ const w = Math.round(Math.sqrt(r*r - dy*dy)); ctx.fillRect(Math.round(cx-w), Math.round(cy+dy), w*2+1, 1); }
+}
+function glow(x, y, rad, col, a){ for (let r=rad; r>=3; r-=3) disc(x, y, r, col, a*.07); }
+
+function drawPrecip(env, t){
+  const sc = env.kind, wind = env.wind;
+  if (['rain','showers','drizzle','freezing'].includes(sc) || sc==='thunder' || sc==='thunderhail'){
+    const n = [0, 40, 90, 150][env.intensity] || 40, slant = wind/12;
+    while (rain.length < n) rain.push({ x: Math.random()*W, y: Math.random()*H, l: 4+Math.random()*5, gy: RAIN_Y0+Math.random()*(H-RAIN_Y0) });
+    rain.length = Math.min(rain.length, n);
+    ctx.fillStyle = sc==='freezing' ? '#a5f3fc' : '#6fb2ff';
+    for (const d of rain){ d.y += 3 + env.intensity; d.x += slant*0.3;
+      if (d.y > d.gy){ if (d.gy > H-22){ ctx.fillStyle = 'rgba(200,225,255,.7)'; ctx.fillRect(d.x-1, d.gy, 3, 1); ctx.fillStyle = sc==='freezing' ? '#a5f3fc' : '#6fb2ff'; } d.y = -8; d.x = Math.random()*W; d.gy = RAIN_Y0+Math.random()*(H-RAIN_Y0); }
+      ctx.fillRect(d.x, d.y, 1, d.l); }
+  } else rain = [];
+  if (env.snowing){
+    const n = [0, 50, 110, 170][env.intensity] || 50;
+    while (snow.length < n) snow.push({ x: Math.random()*W, y: Math.random()*H, p: Math.random()*6.28, s: 1+Math.floor(Math.random()*2), gy: RAIN_Y0+Math.random()*(H-RAIN_Y0) });
+    snow.length = Math.min(snow.length, n);
+    ctx.fillStyle = '#ffffff';
+    for (const f of snow){ f.y += 0.7 + env.intensity*0.3; f.p += 0.02; f.x += Math.sin(f.p)*0.4 + wind/60; if (f.y > f.gy){ f.y = -4; f.x = Math.random()*W; f.gy = RAIN_Y0+Math.random()*(H-RAIN_Y0); } ctx.fillRect(f.x, f.y, f.s, f.s); }
+  } else snow = [];
+  if (sc === 'thunder' || sc === 'thunderhail'){
+    if (t > nextFlash){ flashAt = t; nextFlash = t + 3000 + Math.random()*6000; }
+    if (t - flashAt < 180){ ctx.fillStyle = 'rgba(255,255,220,0.5)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffe45e'; let bx = 150, by = 20;
+      for (let i=0;i<6;i++){ const nx = bx + (Math.random()*14-7), ny = by + 14; ctx.fillRect(bx, by, 3, 14); bx = nx; by = ny; } }
+    if (sc === 'thunderhail'){ ctx.fillStyle = '#ffffff'; for (let i=0;i<24;i++){ const hx = (i*37 + Math.floor(t/14)) % W, hy = (i*53 + Math.floor(t/9)) % 148; ctx.fillRect(hx, hy, 2, 2); } }
+  }
+}
+
+/* ====================== Detroit River scene: Windsor skyline + Gordie Howe Bridge + riverfront park ====================== */
+const TOWERS = [188, 292], DECK = 90, MAST_TOP = 28;
+let CABLES = [], LIT = [], DECKPTS = [];
+const LT = genTree(19), RT = TREE;
+const TREES_FG = [{ T: LT, x: 30, y: 177, s: 1.8, sw: 1.0 }, { T: RT, x: 272, y: 175, s: 1.55, sw: .9 }];
+const LAMPS = [124, 216];
+
+function bldg(c, x, w, h, body, shade, o={}){
+  const top = HZ - h;
+  R(c, x, top, w, h+1, body); R(c, x+w-2, top, 2, h+1, shade); R(c, x, top, 1, h+1, mixc(body,'#ffffff',.35));
+  if (o.step){ R(c, x, top, o.step, 3, '#00000000'); }
+  const wc = o.win || mixc(body,'#5a7396',.55);
+  for (let yy=top+(o.pad||4); yy<HZ-3; yy+=3) for (let xx=x+1; xx<x+w-3; xx+=2){
+    R(c, xx, yy, 1, 2, wc);
+    if (hash(xx,yy,77) < (o.lit||.55)) LIT.push([xx,yy]);
+  }
+  R(c, x, top-1, w, 1, shade);
+  if (o.pent) R(c, x+2, top-3, w-6, 2, shade);
+}
+function buildFar(env){
+  const c = fars; c.clearRect(0,0,W,H);
+  LIT = []; CABLES = []; DECKPTS = [];
+  const snowy = env.snowCover > .3;
+  const bank = snowy ? '#cfdbe6' : mixc(mixc(env.lawn,'#4d6a60',.4),'#6b7c8c',.3);
+  /* far (Detroit-side) shoreline: low, pale, hazy */
+  R(c, 120, 95, 200, 3, mixc(bank,'#a9b9c9',.55));
+  for (let x=120;x<W;x+=3){ const h = 1 + Math.floor(hash(x,3,50)*2); R(c, x, 95-h, 3, h, mixc(bank,'#a9b9c9',.55)); }
+  /* ---------- Windsor skyline (white towers of Caesars Windsor + riverfront condos) ---------- */
+  bldg(c, 3, 13, 38, '#cfd5dd', '#a9b3c0', { lit:.5 });
+  bldg(c, 18, 11, 27, '#d7dce3', '#b0b9c5', { lit:.45 });
+  bldg(c, 33, 12, 31, '#d3d8df', '#adb6c3', { lit:.5 });
+  bldg(c, 106, 9, 30, '#c4cbd5', '#9fa9b8', { lit:.5 });
+  /* Caesars podium: low white block with arches and gold trim */
+  R(c, 28, 83, 80, 14, '#eef1f5'); R(c, 28, 83, 80, 1, '#d9b865'); R(c, 28, 84, 80, 1, '#c2c9d3'); R(c, 106, 83, 2, 14, '#b8c0cc');
+  for (let x=31; x<104; x+=8){ R(c, x, 88, 5, 9, '#7d8da3'); R(c, x+1, 87, 3, 1, '#7d8da3'); R(c, x, 88, 5, 1, '#9fb0c4'); LIT.push([x+1,90],[x+3,92],[x+2,94]); }
+  /* Forum Tower (22 storeys) and Augustus Tower (27 storeys, taller, stepped crown) */
+  bldg(c, 49, 19, 41, '#f3f5f8', '#b9c2ce', { win:'#8da3bf', lit:.62, pent:true });
+  R(c, 51, HZ-45, 15, 2, '#d9b865');
+  bldg(c, 74, 19, 50, '#f6f8fa', '#bcc5d1', { win:'#8da3bf', lit:.62, pent:true });
+  R(c, 76, HZ-54, 15, 2, '#d9b865'); R(c, 78, HZ-57, 11, 2, '#e4e9ef');
+  /* the stripe of sign lights across the towers */
+  R(c, 49, HZ-31, 19, 1, '#cfa24a'); R(c, 74, HZ-33, 19, 1, '#cfa24a');
+  /* shore: Windsor park trees (muted) */
+  R(c, 0, 94, 124, 4, bank);
+  for (let x=0;x<124;x+=2){ const h = 1 + Math.floor(hash(x,3,51)*2); R(c, x, 94-h, 2, h, bank); }
+  const mute = { col:'#8da0b6', t:.3 };
+  [[8,97,.5],[27,97,.45],[46,97,.4],[100,97,.5],[116,97,.55]].forEach(([bx,by,s],i) => drawTree(c, BACKTREES[i%5], bx, by, s, env.tree, {amp:0,t:0}, env.snowCover*.8, mute));
+  /* ---------- Gordie Howe International Bridge: two needle masts, white fan stays ---------- */
+  const deckL = 104, deckR = W+2;
+  R(c, deckL, DECK, deckR-deckL, 2, '#f4f7fb'); R(c, deckL, DECK+2, deckR-deckL, 2, '#8d9eb4'); R(c, deckL, DECK-1, deckR-deckL, 1, '#cfdae7');
+  for (let x=deckL;x<deckR;x+=2) DECKPTS.push(x);
+  /* approach ramp down to the Windsor shore */
+  for (let i=0;i<14;i++){ R(c, deckL-14+i, DECK+ (14-i)*0.45, 1, 2, '#f4f7fb'); R(c, deckL-14+i, DECK+2+(14-i)*0.45, 1, 2, '#8d9eb4'); }
+  for (const px of [112, 134, 156, 236, 262, 286]) if (px < W) { R(c, px, DECK+4, 3, 97-DECK-4, '#b3bfce'); R(c, px+2, DECK+4, 1, 97-DECK-4, '#8795a8'); }
+  const pushLine = (x1,y1,x2,y2,col) => {
+    line(c, x1, y1, x2, y2, col);
+    let a=Math.round(x1), b=Math.round(y1), e=Math.round(x2), f=Math.round(y2), dx=Math.abs(e-a), dy=-Math.abs(f-b), sx=a<e?1:-1, sy=b<f?1:-1, err=dx+dy, n=0;
+    for(;;){ if (n++%2===0) CABLES.push([a,b]); if (a===e && b===f) break; const e2=2*err; if(e2>=dy){err+=dy;a+=sx;} if(e2<=dx){err+=dx;b+=sy;} }
+  };
+  for (const tx of TOWERS){
+    for (let i=0;i<11;i++){
+      const ym = MAST_TOP+6 + i*4.6, dm = 6 + (10-i)*5.0, db = 6 + (10-i)*5.2;
+      pushLine(tx+1, ym, tx+2+dm, DECK, '#e9eff7'); pushLine(tx, ym, tx-1-dm, DECK, '#e9eff7');
+      pushLine(tx+1, ym, tx+2+db, DECK, '#dbe4ef'); pushLine(tx, ym, tx-1-db, DECK, '#dbe4ef');
+    }
+    /* needle mast: slim, tapering, white with a shaded edge, set on a pier in the water */
+    for (let y=MAST_TOP; y<=100; y++){ const wd = y < MAST_TOP+6 ? 2 : y < 80 ? 3 : 4; R(c, tx, y, wd-1, 1, '#fbfdff'); R(c, tx+wd-1, y, 1, 1, '#aebccf'); }
+    R(c, tx, MAST_TOP-4, 1, 4, '#e9eff6');
+    R(c, tx-4, 96, 12, 6, '#b9c4d2'); R(c, tx-4, 96, 12, 1, '#dbe3ec'); R(c, tx+4, 96, 4, 6, '#8d9db1');
+  }
+}
+/* ---------- the near shore: seawall, lawn, promenade, benches, lamps ---------- */
+function buildFg(env){
+  const c = fgs; c.clearRect(0,0,W,H);
+  const sc = env.snowCover, wet = env.wet, lawn = env.lawn;
+  /* seawall + rail */
+  R(c, 0, 138, W, 4, wet ? '#80848c' : '#a3a7ae'); R(c, 0, 138, W, 1, wet ? '#9aa0a8' : '#c3c7cd'); R(c, 0, 142, W, 3, '#5b6068');
+  for (let x=4;x<W;x+=22) R(c, x, 142, 1, 3, '#3f444b');
+  /* lawn strip */
+  R(c, 0, 145, W, 9, lawn);
+  for (let i=0;i<260;i++){ const x = Math.floor(hash(i,1,5)*W), y = 145 + Math.floor(hash(i,2,5)*9); R(c, x, y, 2, 1, mixc(lawn, hash(i,3,5)<.5?'#ffffff':'#000000', .13)); }
+  /* promenade */
+  const pave = wet ? '#8d8b88' : '#bdb9b0';
+  R(c, 0, 154, W, 14, pave); R(c, 0, 154, W, 1, mixc(pave,'#000000',.2)); R(c, 0, 167, W, 1, mixc(pave,'#000000',.2));
+  for (let x=0;x<W;x+=14){ R(c, x, 155, 1, 12, mixc(pave,'#000000',.1)); }
+  for (let y=159;y<167;y+=5) R(c, 0, y, W, 1, mixc(pave,'#000000',.08));
+  /* lower lawn and planting */
+  R(c, 0, 168, W, 12, mixc(lawn,'#000000',.06));
+  for (let i=0;i<300;i++){ const x = Math.floor(hash(i,4,5)*W), y = 168 + Math.floor(hash(i,5,5)*12); R(c, x, y, 2, 1, mixc(lawn, hash(i,6,5)<.5?'#ffffff':'#000000', .15)); }
+  /* railing */
+  R(c, 0, 137, W, 1, '#2d3138'); for (let x=2;x<W;x+=8) R(c, x, 134, 1, 4, '#2d3138');
+  R(c, 0, 134, W, 1, '#3a3f47');
+  /* benches */
+  for (const bx of [150, 244]) { R(c, bx, 147, 26, 2, '#4a3426'); R(c, bx, 150, 26, 2, '#5b4130'); R(c, bx+1, 152, 2, 3, '#25272c'); R(c, bx+23, 152, 2, 3, '#25272c'); }
+  /* lamp posts */
+  for (const lx of LAMPS){ R(c, lx, 118, 2, 38, '#2a2d33'); R(c, lx-1, 154, 4, 3, '#2a2d33'); R(c, lx-3, 116, 8, 3, '#3a3e46'); R(c, lx-2, 119, 6, 1, '#fff2c0'); R(c, lx-1, 114, 4, 2, '#2a2d33'); }
+  /* leaves on the ground (fall) */
+  const g = env.tree.ground;
+  if (g > 0){ for (let i=0;i<Math.round(g*130);i++){ const tr = TREES_FG[i%2], x = tr.x - 50 + Math.floor(hash(i,1,21)*100), y = 146 + Math.floor(hash(i,2,21)*33);
+      R(c, x, y, hash(i,3,21)<.4?2:1, 1, LEAF_FALL[Math.floor(hash(i,4,21)*3)]); } }
+  if (sc > 0){
+    snowPatch(c, 0, 145, W, 9, sc, 31); snowPatch(c, 0, 168, W, 12, sc, 32);
+    snowPatch(c, 0, 154, W, 14, sc*.8, 33); snowPatch(c, 0, 138, W, 4, sc*.7, 34);
+    snowPatch(c, 0, 133, W, 5, sc*.5, 35);
+    for (const bx of [150,244]) snowPatch(c, bx, 146, 26, 2, sc, 36);
+  }
+  if (wet) for (const [px,py,pw] of [[40,158,36],[140,162,44],[230,157,40]]){ R(c, px, py, pw, 2, '#6f8aa3'); R(c, px+3, py, pw-8, 1, '#a9c3d9'); }
+}
+/* ====================== per-frame layers ====================== */
+let layerKey = '';
+function ensureLayers(){
+  const e = ENV;
+  const key = [e.doy, e.snowCover.toFixed(1), e.wet?1:0, e.tree.ground.toFixed(1)].join('|');
+  if (key !== layerKey){ layerKey = key; buildFg(e); buildFar(e); }
+}
+function drawFar(env, t){
+  fard.globalCompositeOperation = 'source-over'; fard.clearRect(0,0,W,H); fard.drawImage(FARS,0,0);
+  fard.globalCompositeOperation = 'source-atop';
+  const pal = skyPalette(env);
+  fard.globalAlpha = clamp(env.haze*.75 + .04); fard.fillStyle = pal[2]; fard.fillRect(0, 10, W, 90);
+  fard.globalAlpha = 1;
+  fard.fillStyle = tintFor(env); fard.fillRect(0,0,W,H);
+  fard.globalCompositeOperation = 'source-over';
+  ctx.drawImage(FARD,0,0);
+}
+const WAVES = []; for (let i=0;i<110;i++) WAVES.push({ x: Math.random()*W, y: 99+Math.random()*38, w: 3+Math.random()*8, v: .05+Math.random()*.12, p: Math.random()*6 });
+function drawRiver(env, t){
+  const pal = skyPalette(env), D = env.D;
+  const top = mixc(mixc('#07263a','#3fc0cb', D), pal[2], .22), bot = mixc(mixc('#04121f','#157ea0', D), pal[0], .1);
+  for (let y=HZ; y<138; y++) R(ctx, 0, y, W, 1, mixc(top, bot, (y-HZ)/41));
+  /* mirrored skyline + bridge */
+  for (let r=0; r<41; r++){
+    const sy = HZ - 1 - Math.floor(r*1.5); if (sy < 0) break;
+    const wob = Math.round(Math.sin(t/650 + r*.9)*(.4 + r*.05));
+    ctx.globalAlpha = .34*(1 - r/46); ctx.drawImage(FARD, 0, sy, W, 1, wob, HZ + r, W, 1);
+  }
+  ctx.globalAlpha = 1;
+  /* ripples */
+  const sh = 1 - env.N*.6;
+  for (const w of WAVES){ w.x += w.v; if (w.x > W+10) w.x = -10; const tw = .5 + .5*Math.sin(t/500 + w.p);
+    ctx.fillStyle = D > .4 ? `rgba(255,255,255,${(.28*tw*sh).toFixed(2)})` : `rgba(160,210,255,${(.16*tw).toFixed(2)})`; ctx.fillRect(Math.round(w.x), Math.round(w.y), Math.round(w.w), 1); }
+  /* soft shading toward the near shore */
+  ctx.fillStyle = 'rgba(0,10,20,.16)'; ctx.fillRect(0, 128, W, 10);
+}
+/* a laker slowly passing — the Detroit River is a working waterway */
+function drawShip(env, t){
+  if (env.kind === 'fog' && env.haze > .7) return;
+  const L = 74, x = ((t/1000*3.2 + 70) % (W + 2*L)) - L, y = 112;
+  const hazeA = 1 - env.haze*.6;
+  ctx.globalAlpha = hazeA;
+  const tc = tintFor(env);
+  const parts = [[0,y,L,6,'#6b2b2b'],[0,y,L,1,'#8c3a38'],[0,y+5,L,1,'#3f1818'],[L-14,y-9,12,9,'#eef1f5'],[L-14,y-9,12,1,'#c6ccd6'],[L-12,y-13,8,4,'#f6f8fa'],[L-8,y-18,2,5,'#2a2d33'],[4,y-2,L-22,2,'#2e3138']];
+  for (const [px,py,pw,ph,col] of parts) R(ctx, x+px, py, pw, ph, tintHex(col, env));
+  for (let k=0;k<3;k++) R(ctx, x+L-12+k*3, y-7, 2, 2, tintHex('#5d7794', env));
+  ctx.globalAlpha = 1;
+  if (env.lights > .05){ ctx.globalAlpha = env.lights*(1-env.haze*.5); for (let k=0;k<3;k++) R(ctx, x+L-12+k*3, y-7, 2, 2, '#ffe08a'); R(ctx, x+L-9, y-18, 2, 1, '#ff4a3a'); R(ctx, x+2, y-3, 2, 1, '#7cff9c'); ctx.globalAlpha = 1; }
+  /* wake */
+  ctx.fillStyle = `rgba(255,255,255,${(.25*hazeA*(1-env.N*.6)).toFixed(2)})`; ctx.fillRect(Math.round(x-14), y+6, 16, 1); ctx.fillRect(Math.round(x-26), y+7, 14, 1);
+}
+function drawFg(env, t){
+  fgd.globalCompositeOperation = 'source-over'; fgd.clearRect(0,0,W,H); fgd.drawImage(FGS,0,0);
+  const amp = clamp(env.wind/45)*3.4 + .3;
+  for (const tr of TREES_FG) drawTree(fgd, tr.T, tr.x, tr.y, tr.s, env.tree, { amp: amp*tr.sw, t: t + tr.x*40 }, env.snowCover, null);
+  if (env.tree.falling && env.snowCover < .5){
+    for (const tr of TREES_FG) for (const f of fall){ const ph = ((t/9000) + f.p + tr.x*.01) % 1, y = tr.y - 60*tr.s/1.6 + ph*(60*tr.s/1.6 + 4), x = tr.x + f.x0*tr.s + Math.sin(ph*9 + f.p*6)*6 + env.wind*ph*.3;
+      R(fgd, x, y, 2, 1, env.tree.colors[f.k]); }
+  }
+  fgd.globalCompositeOperation = 'source-atop';
+  fgd.fillStyle = tintFor(env); fgd.fillRect(0,0,W,H);
+  if (env.kind === 'fog'){ fgd.fillStyle = 'rgba(210,220,232,.2)'; fgd.fillRect(0,0,W,H); }
+  fgd.globalCompositeOperation = 'source-over';
+  ctx.drawImage(FGD,0,0);
+}
+function drawLights(env, t){
+  const L = env.lights; if (L < .02) return;
+  const dim = 1 - env.haze*.5;
+  /* city: lit windows, Caesars' glow, gold sign bands */
+  ctx.globalAlpha = L*dim*.9;
+  for (const [x,y] of LIT){ ctx.fillStyle = hash(x,y,5) < .3 ? '#fff1b0' : '#ffd877'; ctx.fillRect(x, y, 1, 2); }
+  ctx.globalAlpha = L*dim; R(ctx, 49, HZ-31, 19, 1, '#ffcf5a'); R(ctx, 74, HZ-33, 19, 1, '#ffcf5a'); ctx.globalAlpha = L*dim*.5; R(ctx, 28, 83, 80, 1, '#ffd27a'); ctx.globalAlpha = L*dim; R(ctx, 51, HZ-45, 15, 2, '#ffc64a'); R(ctx, 76, HZ-54, 15, 2, '#ffc64a');
+  /* bridge: white deck lights, colour-shifting cable light, glowing masts, red beacons */
+  const blink = (Math.sin(t/500) > .2) ? 1 : .25;
+  ctx.globalAlpha = L*dim*.9; for (const x of DECKPTS) if (x > 104) R(ctx, x, DECK-2, 1, 1, '#fff1b8'); ctx.globalAlpha = 1;
+  const hue = 195 + 55*Math.sin(t/5000);
+  ctx.globalAlpha = L*dim*.5; ctx.fillStyle = `hsl(${hue|0},85%,72%)`; for (const [x,y] of CABLES) ctx.fillRect(x,y,1,1);
+  ctx.globalAlpha = L*dim*.55; for (const tx of TOWERS){ R(ctx, tx, MAST_TOP, 2, 70, '#a8f0ff'); }
+  for (const tx of TOWERS){ ctx.globalAlpha = L*dim*blink; R(ctx, tx-1, MAST_TOP-6, 3, 3, '#ff3b30'); disc(tx, MAST_TOP-5, 4, '255,60,48', .22); ctx.globalAlpha = 1; }
+  /* reflections of every light in the river */
+  ctx.globalAlpha = L*dim*.36;
+  for (let i=0;i<LIT.length;i+=2){ const [x,y] = LIT[i]; const ry = HZ + Math.round((HZ - y)*.62); if (ry < 138){ const w = Math.sin(t/600 + y*.7)*1.2; R(ctx, x+w, ry, 1, 2, '#ffd877'); } }
+  for (const x of DECKPTS) if (x > 104 && x%10===0){ for (let k=0;k<3;k++){ const w = Math.sin(t/500 + x + k)*1.2; R(ctx, x+w, HZ + 6 + k*8, 1, 3, '#fff1b8'); } }
+  ctx.fillStyle = `hsl(${hue|0},85%,72%)`; ctx.globalAlpha = L*dim*.2;
+  for (let i=0;i<CABLES.length;i+=3){ const [x,y] = CABLES[i]; const ry = HZ + Math.round((HZ - y)*.62); if (ry < 138) ctx.fillRect(x + Math.sin(t/600 + y)*1.2, ry, 1, 1); }
+  ctx.globalAlpha = L*dim*.4; for (const tx of TOWERS){ for (let k=0;k<5;k++) R(ctx, tx + Math.sin(t/500+k)*1, HZ+4+k*8, 2, 5, '#a8f0ff'); }
+  ctx.globalAlpha = 1;
+  /* lamps along the promenade + the pools of light they cast */
+  for (const lx of LAMPS){ glow(lx+1, 120, 22, '255,210,120', L); ctx.globalAlpha = L; R(ctx, lx-2, 119, 6, 1, '#fff6c8'); ctx.globalAlpha = L*.07; for (const [ex,ey,ew,eh] of [[-16,153,34,16],[-11,155,24,12],[-6,157,14,8]]) R(ctx, lx+ex, ey, ew, eh, '#ffd070'); ctx.globalAlpha = 1; }
+}
+let lastEnv = -9999;
+function frame(t){
+  if (!ENV || t - lastEnv > 1000){ ENV = computeEnv(); lastEnv = t; ensureLayers(); window.__env = ENV; }
+  const env = ENV;
+  const pal = skyPalette(env);
+  const g = ctx.createLinearGradient(0, 0, 0, HZ + 2);
+  g.addColorStop(0, pal[0]); g.addColorStop(.45, pal[1]); g.addColorStop(1, pal[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const sa = clamp(env.N*1.6 - .5)*(1 - env.cloudiness*1.1);
+  if (sa > .02) for (const s of stars){ const tw = .5 + .5*Math.sin(t/500 + s.p); ctx.fillStyle = `rgba(255,255,255,${((.3+.7*tw)*sa*(s.b<.15?1:.65)).toFixed(3)})`; ctx.fillRect(Math.round(s.x), Math.round(s.y), s.b<.15?2:1, s.b<.15?2:1); }
+  drawSun(env, t); drawMoon(env);
+  const cover = env.kind==='clear' ? 1 : env.kind==='mainly' ? 2 : env.kind==='partly' ? 4 : (env.kind==='overcast'||env.kind==='fog') ? 10 : 7;
+  const dark = ['overcast','rain','showers','thunder','thunderhail','snow','snowshowers','drizzle','freezing'].includes(env.kind);
+  let cc = dark ? '#4a5266' : '#ffffff', cs = dark ? '#3a4152' : '#dbe7f5';
+  cc = mixc(cc, '#26304a', env.N*.8); cs = mixc(cs, '#1a2238', env.N*.8);
+  if (!dark) { cc = mixc(cc, '#ffb9a0', env.T*.55); cs = mixc(cs, '#e88a8a', env.T*.5); }
+  for (let i=0;i<cover;i++){ const c = clouds[i]; c.x += c.v * (1 + env.wind/30); if (c.x > W+40) c.x = -40; drawCloud(c.x, c.y, c.s, cc, cs); }
+  drawFar(env, t);
+  drawRiver(env, t);
+  drawShip(env, t);
+  if (env.kind === 'fog'){
+    for (let i=0;i<4;i++){ ctx.fillStyle = `rgba(${env.N>.5?'90,100,125':'230,238,248'},${0.25 + 0.1*Math.sin(t/1200 + i)})`; ctx.fillRect((t/60 + i*90) % (W+80) - 40, 66 + i*18, 90, 9); }
+  }
+  drawFg(env, t);
+  drawLights(env, t);
+  drawPrecip(env, t);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -390,15 +872,28 @@ document.getElementById('sky').onclick = () => {
 };
 
 /* ---------- render + load ---------- */
+function applyOverrides(c){
+  if (DBG.cond && COND_CODE[DBG.cond.toLowerCase()] !== undefined) c.weather_code = COND_CODE[DBG.cond.toLowerCase()];
+  if (DBG.temp !== null && !isNaN(+DBG.temp)){ c.temperature_2m = +DBG.temp; c.apparent_temperature = +DBG.temp; }
+  if (DBG.wind !== null && !isNaN(+DBG.wind)) c.wind_speed_10m = +DBG.wind;
+  if (ENV) c.is_day = ENV.D > .5 ? 1 : 0;   /* day/night from real sunrise & sunset */
+}
 function render(d){
-  const c = d.current, sc = sceneFor(c.weather_code, c.is_day);
-  scene = sc; isDayNow = c.is_day; windKmh = c.wind_speed_10m;
+  const c = Object.assign({}, d.current); applyOverrides(c); const sc = sceneFor(c.weather_code, c.is_day);
+  /* feed the scene engine with the live numbers */
+  WX.code = c.weather_code; WX.temp = c.temperature_2m; WX.wind = c.wind_speed_10m; WX.dir = c.wind_direction_10m;
+  WX.precip = c.precipitation || 0; WX.snowDepthM = c.snow_depth == null ? WX.snowDepthM : c.snow_depth; WX.snowfallCm = c.snowfall || 0;
+  WX.vis = c.visibility == null ? null : c.visibility; WX.cloud = c.cloud_cover;
+  if (d.daily && d.daily.sunrise){ const m = s => +s.slice(11,13)*60 + +s.slice(14,16); WX.sunrise = m(d.daily.sunrise[0]); WX.sunset = m(d.daily.sunset[0]); WX.sunDate = d.daily.time[0]; }
+  WX.loaded = true; ENV = computeEnv(); lastEnv = performance.now(); ensureLayers(); window.__env = ENV;
   document.getElementById('bigTemp').textContent = fmt(c.temperature_2m);
   document.getElementById('fsTemp').textContent = fmt(c.temperature_2m) + ' · ' + sc.label;
   document.getElementById('condText').textContent = sc.label;
   document.getElementById('metaText').textContent =
     `Feels like ${fmt(c.apparent_temperature)} · Humidity ${Math.round(c.relative_humidity_2m)}% · Wind ${fmtWind(c.wind_speed_10m)} ${dirName(c.wind_direction_10m)} · Precipitation ${Math.round(c.precipitation)} mm`;
-  document.getElementById('updated').textContent = 'updated ' + new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
+  document.getElementById('updated').textContent = 'Windsor, Ontario \u00b7 updated ' + new Date().toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\./g,'').toUpperCase()
+    + (DBG_ON ? '  \u00b7  PREVIEW OVERRIDE: ' + [...QP.entries()].map(([k,v]) => k+'='+v).join(' ') : '');
+  document.getElementById('sky').setAttribute('aria-label', 'Pixel art of the Detroit River with the Gordie Howe International Bridge and the Windsor, Ontario skyline. ' + sc.label + ', ' + fmt(c.temperature_2m) + '.');
   /* hourly: next 24 hours from now */
   const now = c.time.slice(0,13);
   let start = d.hourly.time.findIndex(t => t.slice(0,13) >= now); if (start < 0) start = 0;
@@ -445,6 +940,11 @@ async function load(){
     if (!r.ok) throw new Error('weather service returned ' + r.status);
     const d = await r.json();
     if (!d.current) throw new Error('weather service returned no current data');
+    if (d.current.snow_depth == null){   /* model has no snow depth: estimate from the last 3 days of snowfall */
+      try { const r2 = await fetch(API_SNOW); const s = await r2.json(); const n = s.hourly.time.length;
+        const sum = s.hourly.snowfall.slice(Math.max(0,n-96)).reduce((a,b) => a + (b||0), 0);
+        WX.snowDepthM = d.current.temperature_2m > 3 ? 0 : sum*0.007; } catch(e){ WX.snowDepthM = 0; }
+    }
     render(d); lastData = d;
   } catch(e){
     const el = document.getElementById('condText');
