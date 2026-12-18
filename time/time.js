@@ -13,14 +13,30 @@
     'Asia/Tokyo',
     'Australia/Sydney'
   ];
-  var THEMES = ['lcd', 'amber', 'ice', 'lab', 'white', 'crimson'];
+  var THEMES = [
+    'lcd', 'amber', 'ice', 'lab', 'white', 'crimson',
+    'bmw-amber', 'matrix', 'nixie', 'vfd', 'cyberpunk', 'ultraviolet',
+    'cobalt', 'volt', 'champagne', 'rose-gold', 'night-vision', 'e-ink'
+  ];
   var THEME_COLOR = {
     lcd: '#0d0d0d',
     amber: '#100c06',
     ice: '#070b14',
     lab: '#0a0b0f',
     white: '#000000',
-    crimson: '#140608'
+    crimson: '#140608',
+    'bmw-amber': '#000000',
+    matrix: '#000000',
+    nixie: '#1A1612',
+    vfd: '#020B0A',
+    cyberpunk: '#000000',
+    ultraviolet: '#0B0712',
+    cobalt: '#030712',
+    volt: '#050505',
+    champagne: '#0A0A0A',
+    'rose-gold': '#121010',
+    'night-vision': '#000000',
+    'e-ink': '#F2EFE9',
   };
   var STORE_HOURS = 'abbeyo-time-hours';
   var STORE_THEME = 'abbeyo-time-theme';
@@ -75,6 +91,25 @@
         applyTheme(btn.getAttribute('data-choice'), themeMeta);
       });
     });
+
+    var colourGroup = document.querySelector('.clock-colours');
+    if (colourGroup) {
+      colourGroup.addEventListener('keydown', function (event) {
+        var keys = ['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'];
+        if (keys.indexOf(event.key) === -1) return;
+        var btns = Array.prototype.slice.call(colourGroup.querySelectorAll('[data-choice]'));
+        var i = btns.indexOf(document.activeElement);
+        if (i === -1 || !btns.length) return;
+        event.preventDefault();
+        var next = i;
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (i + 1) % btns.length;
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (i - 1 + btns.length) % btns.length;
+        else if (event.key === 'Home') next = 0;
+        else if (event.key === 'End') next = btns.length - 1;
+        btns[next].focus();
+        applyTheme(btns[next].getAttribute('data-choice'), themeMeta);
+      });
+    }
 
     zoneEl.addEventListener('change', function () {
       state.zone = ZONES.indexOf(zoneEl.value) === -1 ? DEFAULT_ZONE : zoneEl.value;

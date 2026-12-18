@@ -62,6 +62,114 @@
   --clock-ink: #1a0606;
 }
 
+.clock-page[data-theme="bmw-amber"] {
+  --clock-bg: #000000;
+  --clock-time: #FF6A00;
+  --clock-date: #FFB066;
+  --clock-muted: #B0733F;
+  --clock-line: rgba(255, 106, 0, 0.45);
+  --clock-ink: #140600;
+}
+
+.clock-page[data-theme="matrix"] {
+  --clock-bg: #000000;
+  --clock-time: #00FF66;
+  --clock-date: #7CFFA8;
+  --clock-muted: #4FA86E;
+  --clock-line: rgba(0, 255, 102, 0.45);
+  --clock-ink: #001406;
+}
+
+.clock-page[data-theme="nixie"] {
+  --clock-bg: #1A1612;
+  --clock-time: #FF7B29;
+  --clock-date: #FFC08A;
+  --clock-muted: #B08460;
+  --clock-line: rgba(255, 123, 41, 0.45);
+  --clock-ink: #1A0A00;
+}
+
+.clock-page[data-theme="vfd"] {
+  --clock-bg: #020B0A;
+  --clock-time: #00F5D4;
+  --clock-date: #9CFFF0;
+  --clock-muted: #4FA89A;
+  --clock-line: rgba(0, 245, 212, 0.45);
+  --clock-ink: #001412;
+}
+
+.clock-page[data-theme="cyberpunk"] {
+  --clock-bg: #000000;
+  --clock-time: #FF2E97;
+  --clock-date: #FF9CCB;
+  --clock-muted: #B05A86;
+  --clock-line: rgba(255, 46, 151, 0.45);
+  --clock-ink: #1A0010;
+}
+
+.clock-page[data-theme="ultraviolet"] {
+  --clock-bg: #0B0712;
+  --clock-time: #A855F7;
+  --clock-date: #D8B4FE;
+  --clock-muted: #8E74B0;
+  --clock-line: rgba(168, 85, 247, 0.45);
+  --clock-ink: #12041F;
+}
+
+.clock-page[data-theme="cobalt"] {
+  --clock-bg: #030712;
+  --clock-time: #3B82F6;
+  --clock-date: #93C5FD;
+  --clock-muted: #6B86B0;
+  --clock-line: rgba(59, 130, 246, 0.45);
+  --clock-ink: #020A1A;
+}
+
+.clock-page[data-theme="volt"] {
+  --clock-bg: #050505;
+  --clock-time: #B8FF00;
+  --clock-date: #E0FF80;
+  --clock-muted: #8AA84A;
+  --clock-line: rgba(184, 255, 0, 0.45);
+  --clock-ink: #0A1200;
+}
+
+.clock-page[data-theme="champagne"] {
+  --clock-bg: #0A0A0A;
+  --clock-time: #E6C27A;
+  --clock-date: #F5E6C4;
+  --clock-muted: #A8966E;
+  --clock-line: rgba(230, 194, 122, 0.45);
+  --clock-ink: #14100A;
+}
+
+.clock-page[data-theme="rose-gold"] {
+  --clock-bg: #121010;
+  --clock-time: #F4A7B9;
+  --clock-date: #FAD6DF;
+  --clock-muted: #B0858F;
+  --clock-line: rgba(244, 167, 185, 0.45);
+  --clock-ink: #1A0A0E;
+}
+
+.clock-page[data-theme="night-vision"] {
+  --clock-bg: #000000;
+  --clock-time: #CC1F1F;
+  --clock-date: #8F1616;
+  --clock-muted: #7A2020;
+  --clock-line: rgba(204, 31, 31, 0.45);
+  --clock-ink: #000000;
+}
+
+.clock-page[data-theme="e-ink"] {
+  --clock-bg: #F2EFE9;
+  --clock-time: #111111;
+  --clock-date: #333333;
+  --clock-muted: #55524C;
+  --clock-line: rgba(17, 17, 17, 0.45);
+  --clock-ink: #F2EFE9;
+}
+
 *,
 *::before,
 *::after {
@@ -267,6 +375,18 @@ a {
 .clock-swatch[data-swatch="lab"] { background: #2dd4bf; }
 .clock-swatch[data-swatch="white"] { background: #ffffff; }
 .clock-swatch[data-swatch="crimson"] { background: #ff5a5a; }
+.clock-swatch[data-swatch="bmw-amber"] { background: #FF6A00; }
+.clock-swatch[data-swatch="matrix"] { background: #00FF66; }
+.clock-swatch[data-swatch="nixie"] { background: #FF7B29; }
+.clock-swatch[data-swatch="vfd"] { background: #00F5D4; }
+.clock-swatch[data-swatch="cyberpunk"] { background: #FF2E97; }
+.clock-swatch[data-swatch="ultraviolet"] { background: #A855F7; }
+.clock-swatch[data-swatch="cobalt"] { background: #3B82F6; }
+.clock-swatch[data-swatch="volt"] { background: #B8FF00; }
+.clock-swatch[data-swatch="champagne"] { background: #E6C27A; }
+.clock-swatch[data-swatch="rose-gold"] { background: #F4A7B9; }
+.clock-swatch[data-swatch="night-vision"] { background: #CC1F1F; }
+.clock-swatch[data-swatch="e-ink"] { background: #111111; }
 
 .clock-page:not(.is-awake) .clock-bar {
   opacity: 0;
@@ -296,5 +416,69 @@ a {
   .clock-bar {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+/* E-Ink Paper: light background, so controls invert to dark ink */
+.clock-page[data-theme="e-ink"] .clock-settings {
+  background: rgba(255, 253, 248, 0.72);
+}
+
+.clock-page[data-theme="e-ink"] .clock-select {
+  background: #F7F5F0;
+  color: #111111;
+}
+
+.clock-page[data-theme="e-ink"] .clock-select option {
+  color: #111111;
+  background: #F7F5F0;
+}
+
+.clock-page[data-theme="e-ink"] .clock-time {
+  text-shadow: none;
+}
+
+.clock-page[data-theme="e-ink"] .clock-swatch {
+  box-shadow: inset 0 0 0 1px rgba(17, 17, 17, 0.45);
+}
+
+/* Colour picker: responsive multi-row grid for all 18 themes */
+.clock-colours {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.clock-colours .clock-choice {
+  justify-content: flex-start;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clock-colours .clock-swatch {
+  flex: 0 0 auto;
+}
+
+.clock-settings {
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .clock-colours {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .clock-colours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .clock-colours .clock-choice {
+    padding: 0.5rem 0.7rem;
+    letter-spacing: 0.05em;
   }
 }
